@@ -3,6 +3,10 @@ package com.example.glasskeyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
@@ -25,6 +29,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
 
 class GlassKeyboardService : InputMethodService() {
@@ -38,6 +45,9 @@ class GlassKeyboardService : InputMethodService() {
     private var selectedEmojiTab = 1
     private var lastShiftTapTime = 0L
     private var lastSpaceTapTime = 0L
+    private var lastBlurTopInset = -1
+    private var lastAppliedBlurRadius = -1
+    private var lastAppliedTintPercent = -1
 
     private lateinit var rootView: View
     private lateinit var mainKeysContainer: View
@@ -95,21 +105,14 @@ class GlassKeyboardService : InputMethodService() {
         listOf(".", ",", "?", "!", "'", "`", "°")
     )
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     override fun onCreateInputView(): View {
         predictor = WordPredictor(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
-
-        window?.window?.let { win ->
-            win.setBackgroundDrawableResource(android.R.color.transparent)
-            win.decorView.setBackgroundColor(Color.TRANSPARENT)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                win.setBackgroundBlurRadius(55)
-            }
-        }
 
         mainKeysContainer = rootView.findViewById(R.id.mainKeysContainer)
         emojiDrawerContainer = rootView.findViewById(R.id.emojiDrawerContainer)
@@ -129,23 +132,31 @@ class GlassKeyboardService : InputMethodService() {
             rootView.findViewById(R.id.sug3)
         )
 
+        setupEdgeToEdgeInsets()
         setupPopupBubble()
         buildKeyRows()
         setupSuggestionClicks()
         setupControlKeys()
         setupEmojiDrawer()
 
+        configureTransparentNavAndBlur(force = true)
         updateSuggestions()
         return rootView
     }
 
+    override fun onWindowShown() {
+        super.onWindowShown()
+        configureTransparentNavAndBlur(force = true)
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        configureTransparentNavAndBlur(force = true)
         if (isEmojiOpen) toggleEmojiDrawer(false)
         mode = KeyboardMode.ALPHA
         btnSymbols.text = "123"
         buildKeyRows()
-        checkAutoCapitalize()
+        checkAutoCapitalize(info)
         updateSuggestions()
     }
 
@@ -167,6 +178,116 @@ class GlassKeyboardService : InputMethodService() {
         super.onFinishInputView(finishingInput)
         dismissPopupImmediately()
         mainHandler.removeCallbacks(deleteRunnable)
+    }
+
+    private fun setupEdgeToEdgeInsets() {
+        val density = resources.displayMetrics.density
+        val baseStart = (4 * density).toInt()
+        val baseTop = (4 * density).toInt()
+        val baseEnd = (4 * density).toInt()
+        val baseBottom = (6 * density).toInt()
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
+            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            view.setPadding(baseStart, baseTop, baseEnd, baseBottom + navBottom)
+            clearParentBackgrounds(view)
+            view.post { updateWindowBlurBounds(force = false) }
+            WindowInsetsCompat.CONSUMED
+        }
+
+        rootView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateWindowBlurBounds(force = false)
+        }
+    }
+
+    private fun clearParentBackgrounds(view: View) {
+        var current = view.parent
+        var depth = 0
+        while (current is View && depth < 5) {
+            current.setBackgroundColor(Color.TRANSPARENT)
+            if (current.id == android.R.id.inputArea) {
+                current.setPadding(0, 0, 0, 0)
+            }
+            current = current.parent
+            depth++
+        }
+    }
+
+    private fun configureTransparentNavAndBlur(force: Boolean) {
+        val win = window?.window ?: return
+
+        // Eliminate the separate black navigation bar completely
+        WindowCompat.setDecorFitsSystemWindows(win, false)
+        win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        @Suppress("DEPRECATION")
+        win.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
+        win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        win.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        win.setDimAmount(0f)
+
+        @Suppress("DEPRECATION")
+        win.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            win.isNavigationBarContrastEnforced = false
+        }
+
+        win.decorView.setBackgroundColor(Color.TRANSPARENT)
+        if (::rootView.isInitialized) {
+            clearParentBackgrounds(rootView)
+            ViewCompat.requestApplyInsets(rootView)
+            rootView.post { updateWindowBlurBounds(force = force) }
+        }
+    }
+
+    private fun updateWindowBlurBounds(force: Boolean) {
+        val win = window?.window ?: return
+        if (!::rootView.isInitialized || rootView.height == 0) return
+
+        clearParentBackgrounds(rootView)
+
+        val blurRadius = KeyboardPrefs.getBlurRadius(this)
+        val tintPercent = KeyboardPrefs.getTintPercent(this)
+        val tintAlpha = ((tintPercent / 100f) * 255f).toInt().coerceIn(30, 225)
+        val loc = IntArray(2)
+        rootView.getLocationInWindow(loc)
+        val topOffset = loc[1].coerceAtLeast(0)
+
+        val canUseLiveBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            blurRadius > 0 &&
+            (getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.isCrossWindowBlurEnabled == true
+
+        if (!force &&
+            topOffset == lastBlurTopInset &&
+            blurRadius == lastAppliedBlurRadius &&
+            tintPercent == lastAppliedTintPercent
+        ) {
+            return
+        }
+
+        lastBlurTopInset = topOffset
+        lastAppliedBlurRadius = blurRadius
+        lastAppliedTintPercent = tintPercent
+
+        if (canUseLiveBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radiusPx = 28f * resources.displayMetrics.density
+            // Uniform corner radius ensures SurfaceFlinger clips the live blur cleanly to rounded top corners.
+            // Extending bottom by -radiusPx pushes bottom corners off-screen so glass flows seamlessly under nav bar.
+            val glassShape = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+                setColor(Color.argb(tintAlpha, 18, 20, 24))
+            }
+            val positionedGlass = InsetDrawable(glassShape, 0, topOffset, 0, -radiusPx.toInt())
+            win.setBackgroundDrawable(positionedGlass)
+            win.setBackgroundBlurRadius(blurRadius)
+            rootView.setBackgroundResource(R.drawable.bg_keyboard_glass_rim)
+        } else {
+            win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                win.setBackgroundBlurRadius(0)
+            }
+            rootView.setBackgroundResource(R.drawable.bg_keyboard_glass_fallback)
+        }
     }
 
     @SuppressLint("InflateParams")
@@ -192,8 +313,8 @@ class GlassKeyboardService : InputMethodService() {
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
 
         val density = resources.displayMetrics.density
-        val popupW = (anchor.width * 1.45f).toInt().coerceAtLeast((44 * density).toInt())
-        val popupH = (56 * density).toInt()
+        val popupW = (anchor.width * 1.48f).toInt().coerceAtLeast((46 * density).toInt())
+        val popupH = (58 * density).toInt()
 
         popupText.text = label
         popupWindow.width = popupW
@@ -205,7 +326,7 @@ class GlassKeyboardService : InputMethodService() {
         val margin = (4 * density).toInt()
         val rawX = loc[0] + (anchor.width - popupW) / 2
         val clampedX = rawX.coerceIn(margin, (rootView.width - popupW - margin).coerceAtLeast(margin))
-        val targetY = (loc[1] - popupH + (6 * density).toInt()).coerceAtLeast(margin)
+        val targetY = (loc[1] - popupH + (4 * density).toInt()).coerceAtLeast(margin)
 
         if (popupWindow.isShowing) {
             popupWindow.update(clampedX, targetY, popupW, popupH)
@@ -359,7 +480,7 @@ class GlassKeyboardService : InputMethodService() {
                 currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
                 currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
             }
-            checkAutoCapitalize()
+            checkAutoCapitalize(currentInputEditorInfo)
             updateSuggestions()
         }
 
@@ -416,7 +537,7 @@ class GlassKeyboardService : InputMethodService() {
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
             lastSpaceTapTime = 0L
-            checkAutoCapitalize()
+            checkAutoCapitalize(currentInputEditorInfo)
         } else {
             ic.commitText(" ", 1)
             lastSpaceTapTime = now
@@ -437,7 +558,7 @@ class GlassKeyboardService : InputMethodService() {
                 ic.deleteSurroundingText(1, 0)
             }
         }
-        checkAutoCapitalize()
+        checkAutoCapitalize(currentInputEditorInfo)
         updateSuggestions()
     }
 
@@ -471,12 +592,14 @@ class GlassKeyboardService : InputMethodService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun populateRow(container: LinearLayout, keys: List<String>) {
         container.removeAllViews()
-        val marginPx = (3 * resources.displayMetrics.density).toInt()
+        val marginPx = (2.6f * resources.displayMetrics.density).toInt()
 
         keys.forEach { rawLabel ->
             val keyView = TextView(this).apply {
                 text = rawLabel
-                textSize = 21f
+                textSize = 22f
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 setBackgroundResource(R.drawable.bg_key_selector)
@@ -542,33 +665,43 @@ class GlassKeyboardService : InputMethodService() {
                         else -> R.drawable.ic_shift
                     }
                 )
+                val upper = isShifted || isCapsLock
                 letterKeys.forEach { tv ->
                     val current = tv.text.toString()
-                    tv.text = if (isShifted || isCapsLock) current.uppercase() else current.lowercase()
+                    tv.text = if (upper) current.uppercase() else current.lowercase()
+                    tv.textSize = if (upper) 20.5f else 22.5f
                 }
             }
             KeyboardMode.SYMBOLS_1 -> {
                 imgShift.visibility = View.GONE
                 txtShiftSymbol.visibility = View.VISIBLE
                 txtShiftSymbol.text = "#+="
+                letterKeys.forEach { it.textSize = 20.5f }
             }
             KeyboardMode.SYMBOLS_2 -> {
                 imgShift.visibility = View.GONE
                 txtShiftSymbol.visibility = View.VISIBLE
                 txtShiftSymbol.text = "123"
+                letterKeys.forEach { it.textSize = 20.5f }
             }
         }
     }
 
-    private fun checkAutoCapitalize() {
+    private fun checkAutoCapitalize(info: EditorInfo?) {
         if (!KeyboardPrefs.isAutoCapEnabled(this) || mode != KeyboardMode.ALPHA || isCapsLock) return
         val ic = currentInputConnection ?: return
-        val before = ic.getTextBeforeCursor(5, 0)?.toString() ?: ""
-        val shouldCap = before.isEmpty() ||
-            before.endsWith("\n") ||
-            before.endsWith(". ") ||
-            before.endsWith("! ") ||
-            before.endsWith("? ")
+        val inputType = info?.inputType ?: 0
+        // Respect each field's caps flag (e.g., Search / email / password stay clean lowercase like iOS)
+        val capsFlag = inputType and (
+            EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                EditorInfo.TYPE_TEXT_FLAG_CAP_WORDS or
+                EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES
+            )
+        val shouldCap = if (capsFlag != 0) {
+            ic.getCursorCapsMode(inputType) != 0
+        } else {
+            false
+        }
 
         if (shouldCap != isShifted) {
             isShifted = shouldCap
@@ -630,6 +763,7 @@ class GlassKeyboardService : InputMethodService() {
         if (open) {
             refreshEmojiCategory()
         }
+        rootView.post { updateWindowBlurBounds(force = true) }
     }
 
     private fun refreshEmojiCategory() {

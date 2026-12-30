@@ -25,7 +25,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="20dp"
-            android:text="Translucent dark-glass keyboard with popups, live predictions, and emoji drawer."
+            android:text="iOS 26 Dark Liquid Glass keyboard with live blur, seamless navigation bar, popups, predictions, and emoji drawer."
             android:textColor="#9A9AA2"
             android:textSize="14sp" />
 
@@ -67,6 +67,56 @@
                 android:textColor="#FFFFFF" />
         </LinearLayout>
 
+        <!-- Liquid Glass Appearance Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_card_dark"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="Liquid Glass Appearance"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvBlurLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Glass Blur Strength: 90"
+                android:textColor="#E2E2E8"
+                android:textSize="14sp" />
+
+            <SeekBar
+                android:id="@+id/seekBlur"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:layout_marginBottom="10dp"
+                android:max="140"
+                android:progress="90" />
+
+            <TextView
+                android:id="@+id/tvTintLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Dark Glass Tint: 48%"
+                android:textColor="#E2E2E8"
+                android:textSize="14sp" />
+
+            <SeekBar
+                android:id="@+id/seekTint"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:max="85"
+                android:progress="48" />
+        </LinearLayout>
+
         <!-- Preferences Card -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -80,7 +130,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:text="Preferences"
+                android:text="Typing Preferences"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />

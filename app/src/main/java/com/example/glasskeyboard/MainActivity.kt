@@ -5,7 +5,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.SeekBar
 import android.widget.Switch
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
@@ -22,6 +24,36 @@ class MainActivity : AppCompatActivity() {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
+
+        val tvBlurLabel = findViewById<TextView>(R.id.tvBlurLabel)
+        val seekBlur = findViewById<SeekBar>(R.id.seekBlur)
+        val tvTintLabel = findViewById<TextView>(R.id.tvTintLabel)
+        val seekTint = findViewById<SeekBar>(R.id.seekTint)
+
+        val initBlur = KeyboardPrefs.getBlurRadius(this)
+        seekBlur.progress = initBlur
+        tvBlurLabel.text = "Glass Blur Strength: $initBlur"
+        seekBlur.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvBlurLabel.text = "Glass Blur Strength: $progress"
+                KeyboardPrefs.setBlurRadius(this@MainActivity, progress)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        val initTint = KeyboardPrefs.getTintPercent(this)
+        seekTint.progress = initTint
+        tvTintLabel.text = "Dark Glass Tint: $initTint%"
+        seekTint.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val safe = progress.coerceAtLeast(15)
+                tvTintLabel.text = "Dark Glass Tint: $safe%"
+                KeyboardPrefs.setTintPercent(this@MainActivity, safe)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
 
         val swPopups = findViewById<Switch>(R.id.swPopups)
         val swHaptics = findViewById<Switch>(R.id.swHaptics)

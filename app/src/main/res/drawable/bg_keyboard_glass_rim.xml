@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Outer luminous top glass specular rim -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#16FFFFFF"
+                android:centerY="0.16"
+                android:endColor="#00FFFFFF"
+                android:startColor="#5CFFFFFF" />
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="28dp"
+                android:topRightRadius="28dp" />
+        </shape>
+    </item>
+    <!-- Inner subtle translucent liquid sheen (inset 1dp top/sides so top rim glows cleanly) -->
+    <item
+        android:left="0.8dp"
+        android:right="0.8dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#14181A1F"
+                android:centerY="0.25"
+                android:endColor="#2A121418"
+                android:startColor="#26282C34" />
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="27dp"
+                android:topRightRadius="27dp" />
+        </shape>
+    </item>
+</layer-list>
