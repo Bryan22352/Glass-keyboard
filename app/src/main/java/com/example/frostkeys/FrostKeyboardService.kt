@@ -164,7 +164,6 @@ class FrostKeyboardService : InputMethodService() {
     private var lastBuiltKeySignature = ""
     private var lastCacheRefreshMs = 0L
 
-    private val drawableStateCache = HashMap<String, Drawable.ConstantState>(16)
     private val predictExecutor = Executors.newSingleThreadExecutor()
     private val predictSeq = AtomicInteger(0)
 
@@ -1476,7 +1475,6 @@ class FrostKeyboardService : InputMethodService() {
             return
         }
         lastLayoutSignature = sig
-        drawableStateCache.clear()
 
         val d = resources.displayMetrics.density
         val keyH = (FrostPrefs.getKeyHeightDp(this) * d).toInt()
@@ -1737,13 +1735,9 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     private fun obtainKeyDrawable(radiusPx: Float, isAction: Boolean, theme: String, insetH: Int): Drawable {
-        val cacheKey = "${radiusPx.toInt()}|$isAction|$theme|$insetH"
-        val existing = drawableStateCache[cacheKey]?.newDrawable(resources)
-        if (existing != null) return existing
+        // Build fresh per key (never call constantState.newDrawable(resources), which re-scales pixel radii & insets by screen density!)
         val base = buildKeyDrawable(radiusPx, isAction, theme)
-        val finalDrawable = if (insetH > 0) InsetDrawable(base, insetH, 0, insetH, 0) else base
-        finalDrawable.constantState?.let { drawableStateCache[cacheKey] = it }
-        return finalDrawable
+        return if (insetH > 0) InsetDrawable(base, insetH, 0, insetH, 0) else base
     }
 
     private fun buildKeyDrawable(radiusPx: Float, isAction: Boolean, theme: String): Drawable {

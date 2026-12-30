@@ -157,7 +157,7 @@ object FrostPrefs {
                 setShowSubHintsEnabled(context, false)
                 setKeyHeightDp(context, 42)
                 setKeyRadiusDp(context, 7)
-                setKeyGapHDp(context, 3.0f)
+                setKeyGapHDp(context, 2.5f)
                 setRowGapVDp(context, 9)
                 setKeyFontSp(context, 21)
             }
@@ -218,7 +218,7 @@ object FrostPrefs {
     fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 16)
     fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 16)).apply()
 
-    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 6).coerceIn(2, 12) / 2f
+    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 5).coerceIn(2, 12) / 2f
     fun setKeyGapHDp(context: Context, dp: Float) = prefs(context).edit().putInt(KEY_GAP_H_HALF_DP, (dp * 2f).toInt().coerceIn(2, 12)).apply()
 
     fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 9).coerceIn(4, 14)
@@ -237,7 +237,7 @@ object FrostPrefs {
         prefs(context).edit()
             .putInt(KEY_HEIGHT_DP, 42)
             .putInt(KEY_RADIUS_DP, 7)
-            .putInt(KEY_GAP_H_HALF_DP, 6)
+            .putInt(KEY_GAP_H_HALF_DP, 5)
             .putInt(KEY_ROW_GAP_V_DP, 9)
             .putInt(KEY_FONT_SP, 21)
             .putInt(KEY_SUG_HEIGHT_DP, 38)
@@ -535,7 +535,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 14)
+        root.put("version", 15)
         root.put("data", data)
         return root.toString(2)
     }
