@@ -28,7 +28,6 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <!-- Slot 1 (dual stacked TextViews for smooth morph animation) -->
             <FrameLayout
                 android:id="@+id/sugSlot1"
                 android:layout_width="0dp"
@@ -76,7 +75,6 @@
                 android:layout_height="18dp"
                 android:background="#33FFFFFF" />
 
-            <!-- Slot 2 -->
             <FrameLayout
                 android:id="@+id/sugSlot2"
                 android:layout_width="0dp"
@@ -124,7 +122,6 @@
                 android:layout_height="18dp"
                 android:background="#33FFFFFF" />
 
-            <!-- Slot 3 -->
             <FrameLayout
                 android:id="@+id/sugSlot3"
                 android:layout_width="0dp"
@@ -250,7 +247,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Main Keyboard Container -->
+    <!-- Main QWERTY / Symbols Container -->
     <LinearLayout
         android:id="@+id/mainKeysContainer"
         android:layout_width="match_parent"
@@ -366,13 +363,13 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
-                android:layout_weight="1.0"
+                android:layout_weight="1.05"
                 android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text=","
                 android:textColor="#FFFFFF"
-                android:textSize="19sp"
+                android:textSize="18sp"
                 android:visibility="gone" />
 
             <FrameLayout
@@ -402,23 +399,45 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
-                android:layout_weight="1.0"
+                android:layout_weight="1.15"
                 android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="."
                 android:textColor="#FFFFFF"
-                android:textSize="19sp"
+                android:textSize="18sp"
                 android:visibility="gone" />
 
-            <ImageButton
-                android:id="@+id/btnReturn"
+            <!-- Dynamic Field-Adaptive Return / Search / Go / Send / Done / Next Key -->
+            <FrameLayout
+                android:id="@+id/btnReturnContainer"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="2.45"
-                android:contentDescription="Return"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_return" />
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/imgReturn"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Action"
+                    android:src="@drawable/ic_return" />
+
+                <TextView
+                    android:id="@+id/txtReturnLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Done"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
 
         <RelativeLayout
@@ -452,7 +471,77 @@
         </RelativeLayout>
     </LinearLayout>
 
-    <!-- iOS-Style Scrollable Emoji Drawer (Matches video_1.mp4) -->
+    <!-- Adaptive Numeric / Phone / PIN Keypad (Auto-shown on Number, Phone, Date, OTP fields!) -->
+    <LinearLayout
+        android:id="@+id/numberPadContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/numPadRow1"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/numPadRow2"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/numPadRow3"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/numPadRow4"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="6dp"
+            android:orientation="horizontal" />
+
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="18dp">
+
+            <TextView
+                android:id="@+id/btnNumBackAbc"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="ABC"
+                android:textColor="#FFFFFF"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:id="@+id/tvNumPadModeHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_centerInParent="true"
+                android:fontFamily="sans-serif"
+                android:text="Number Pad"
+                android:textColor="#8A8D96"
+                android:textSize="12sp" />
+        </RelativeLayout>
+    </LinearLayout>
+
+    <!-- iOS-Style Scrollable Emoji Drawer -->
     <LinearLayout
         android:id="@+id/emojiDrawerContainer"
         android:layout_width="match_parent"
@@ -463,7 +552,6 @@
         android:paddingEnd="4dp"
         android:visibility="gone">
 
-        <!-- Rounded Search Emoji Bar -->
         <LinearLayout
             android:id="@+id/emojiSearchBar"
             android:layout_width="match_parent"
@@ -507,7 +595,6 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Quick Filter Chips when Search Bar is tapped -->
         <HorizontalScrollView
             android:id="@+id/emojiQuickSearchRow"
             android:layout_width="match_parent"
@@ -526,7 +613,6 @@
                 android:paddingEnd="4dp" />
         </HorizontalScrollView>
 
-        <!-- Category Title (e.g., "Emojis you have recently used") -->
         <TextView
             android:id="@+id/tvEmojiCategoryTitle"
             android:layout_width="match_parent"
@@ -538,7 +624,6 @@
             android:textColor="#8E929B"
             android:textSize="12sp" />
 
-        <!-- Emoji Grid -->
         <GridView
             android:id="@+id/emojiGrid"
             android:layout_width="match_parent"
@@ -552,7 +637,6 @@
             android:scrollbars="none"
             android:verticalSpacing="6dp" />
 
-        <!-- Category Icons + Backspace Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="34dp"
@@ -579,7 +663,6 @@
                 android:src="@drawable/ic_backspace" />
         </LinearLayout>
 
-        <!-- Bottom ABC + Mic Utility Bar inside Emoji Drawer (exact video_1.mp4 layout!) -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="36dp"

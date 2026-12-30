@@ -73,7 +73,7 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- Inline Test Typing Bar (toggled by bottom-right keyboard FAB) -->
+            <!-- Inline Field-Adaptive Test Box (toggled by bottom-right keyboard FAB) -->
             <LinearLayout
                 android:id="@+id/testBoxCard"
                 android:layout_width="match_parent"
@@ -84,10 +84,24 @@
                 android:padding="14dp"
                 android:visibility="gone">
 
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginBottom="8dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/testFieldChips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
                 <EditText
                     android:id="@+id/etLiveTest"
                     android:layout_width="match_parent"
-                    android:layout_height="84dp"
+                    android:layout_height="82dp"
                     android:background="@drawable/bg_btn_dark"
                     android:gravity="top|start"
                     android:hint="Type here to test Frost Keys live..."

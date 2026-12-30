@@ -22,6 +22,7 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.text.InputType
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -30,6 +31,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
@@ -47,12 +49,49 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
 class FrostKeyboardService : InputMethodService() {
 
     private enum class KeyboardMode { ALPHA, SYMBOLS_1, SYMBOLS_2 }
     private enum class KeySoundType { LETTER, DELETE, MODIFIER }
+    private enum class FieldProfile { NORMAL, EMAIL, URL, NUMBER, PHONE, DATETIME, PASSWORD, NO_SUGGESTIONS }
+
+    private data class ActionButtonSpec(
+        val imeAction: Int,
+        val isAccentBlue: Boolean,
+        val iconRes: Int?,
+        val label: String?
+    )
+
+    // Hot-path preference snapshot: ZERO SharedPreferences reads while typing!
+    private data class HotPrefs(
+        val soundEnabled: Boolean = true,
+        val soundVol: Float = 0.82f,
+        val hapticsEnabled: Boolean = true,
+        val vibMs: Long = 10L,
+        val popupsEnabled: Boolean = true,
+        val doubleSpacePeriod: Boolean = true,
+        val spaceCursorSwipe: Boolean = true,
+        val smartFieldAdapt: Boolean = true,
+        val autoCap: Boolean = true,
+        val snippetsAutoExpand: Boolean = true,
+        val boldText: Boolean = false,
+        val expressiveSpring: Boolean = true,
+        val expressivePills: Boolean = false,
+        val expressiveSugChips: Boolean = false,
+        val dynamicColorApp: Boolean = true,
+        val isLight: Boolean = false,
+        val isCupertino: Boolean = false,
+        val effectiveTheme: String = "Solid",
+        val keyFontSp: Float = 21f
+    )
+
+    private val decelInterpolator = DecelerateInterpolator(1.6f)
+    private val springInterpolator = OvershootInterpolator(2.1f)
+    private val chipSpringInterpolator = OvershootInterpolator(1.5f)
 
     private inner class AnimatedSuggestionSlot(
         val container: FrameLayout,
@@ -68,7 +107,12 @@ class FrostKeyboardService : InputMethodService() {
             viewB.setTextColor(color)
         }
 
-        fun setTextAnimated(newText: String) {
+        fun setTypeface(tf: Typeface) {
+            viewA.typeface = tf
+            viewB.typeface = tf
+        }
+
+        fun setTextAnimated(newText: String, expressiveChips: Boolean) {
             if (newText == currentText) return
             currentText = newText
 
@@ -80,39 +124,62 @@ class FrostKeyboardService : InputMethodService() {
             outView.animate().cancel()
             inView.animate().cancel()
 
-            // Smooth iOS / Cupertino vertical slide + cross-fade morph (matching video_1.mp4!)
             outView.animate()
                 .alpha(0f)
-                .translationY(-7f * d)
+                .translationY(-6f * d)
                 .scaleX(0.93f)
                 .scaleY(0.93f)
-                .setDuration(105L)
-                .setInterpolator(DecelerateInterpolator(1.4f))
+                .setDuration(90L)
+                .setInterpolator(decelInterpolator)
                 .start()
 
             inView.text = newText
             inView.alpha = 0f
-            inView.translationY = 8f * d
-            inView.scaleX = 0.94f
-            inView.scaleY = 0.94f
+            inView.translationY = 7f * d
+            inView.scaleX = if (expressiveChips) 0.88f else 0.94f
+            inView.scaleY = if (expressiveChips) 0.88f else 0.94f
             inView.animate()
                 .alpha(if (newText.isBlank()) 0f else 1f)
                 .translationY(0f)
                 .scaleX(1f)
                 .scaleY(1f)
-                .setDuration(140L)
-                .setInterpolator(DecelerateInterpolator(1.7f))
+                .setDuration(if (expressiveChips) 155L else 125L)
+                .setInterpolator(if (expressiveChips) chipSpringInterpolator else decelInterpolator)
                 .start()
+
+            if (expressiveChips) {
+                container.alpha = if (newText.isBlank()) 0f else 1f
+            } else {
+                container.alpha = 1f
+            }
         }
     }
 
+    private var hot = HotPrefs()
+    private var cachedLetterVib: VibrationEffect? = null
+    private var cachedModVib: VibrationEffect? = null
+    private var cachedUiRegularTf: Typeface = Typeface.SANS_SERIF
+    private var cachedUiMediumTf: Typeface = Typeface.SANS_SERIF
+    private var lastLayoutSignature = ""
+    private var lastBlurSignature = ""
+
+    private val drawableStateCache = HashMap<String, Drawable.ConstantState>(16)
+    private val predictExecutor = Executors.newSingleThreadExecutor()
+    private val predictSeq = AtomicInteger(0)
+
     private var mode = KeyboardMode.ALPHA
+    private var fieldProfile = FieldProfile.NORMAL
+    private var currentActionSpec = ActionButtonSpec(EditorInfo.IME_ACTION_NONE, false, R.drawable.ic_return, null)
+    private var isNumberPadOpen = false
+    private var userForcedAlphaOnNumField = false
+
     private var isShifted = false
     private var isCapsLock = false
     private var isEmojiOpen = false
     private var selectedEmojiTab = 0
     private var activeEmojiFilterName: String? = null
     private var activeEmojiFilterList: List<String>? = null
+    private var cachedRecentEmojis: MutableList<String> = mutableListOf()
     private var lastShiftTapTime = 0L
     private var lastSpaceTapTime = 0L
     private var loadedSoundPack = ""
@@ -134,6 +201,11 @@ class FrostKeyboardService : InputMethodService() {
     private lateinit var otpPillCode: TextView
 
     private lateinit var mainKeysContainer: View
+    private lateinit var numberPadContainer: LinearLayout
+    private lateinit var numPadRows: List<LinearLayout>
+    private lateinit var btnNumBackAbc: TextView
+    private lateinit var tvNumPadModeHint: TextView
+
     private lateinit var emojiDrawerContainer: View
     private lateinit var emojiSearchBar: LinearLayout
     private lateinit var tvEmojiSearchHint: TextView
@@ -156,7 +228,9 @@ class FrostKeyboardService : InputMethodService() {
     private lateinit var btnSpace: FrameLayout
     private lateinit var txtSpaceLang: TextView
     private lateinit var btnPeriod: TextView
-    private lateinit var btnReturn: ImageButton
+    private lateinit var btnReturnContainer: FrameLayout
+    private lateinit var imgReturn: ImageView
+    private lateinit var txtReturnLabel: TextView
     private lateinit var btnEmoji: ImageButton
     private lateinit var btnMic: ImageButton
     private lateinit var btnEmojiBackAbc: TextView
@@ -207,10 +281,10 @@ class FrostKeyboardService : InputMethodService() {
             deleteTicks++
             if (deleteTicks > 18) {
                 deletePreviousWord()
-                mainHandler.postDelayed(this, 75L)
+                mainHandler.postDelayed(this, 70L)
             } else {
                 deleteOneChar()
-                mainHandler.postDelayed(this, 35L)
+                mainHandler.postDelayed(this, 32L)
             }
         }
     }
@@ -247,14 +321,12 @@ class FrostKeyboardService : InputMethodService() {
         listOf("अ", "आ", "इ", "उ", "ए", "ओ", "ा")
     )
 
-    // Standard iOS Symbol Pages
     private val symbolRows1 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("-", "/", ":", ";", "(", ")", "$", "&", "@"),
         listOf(".", ",", "?", "!", "'", "\"", "#")
     )
 
-    // Exact Cupertino (Video) Symbol Page 1 (from 00:10 & 00:15 of video_1.mp4!)
     private val cupertinoSymbolRows1 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("-", "/", ":", ";", "(", ")", "$", "&", "@", "\""),
@@ -269,9 +341,22 @@ class FrostKeyboardService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
+    override fun onComputeInsets(outInsets: Insets?) {
+        super.onComputeInsets(outInsets)
+        if (outInsets == null || !::rootView.isInitialized || rootView.height == 0) return
+        val loc = IntArray(2)
+        rootView.getLocationInWindow(loc)
+        val topY = loc[1].coerceAtLeast(0)
+        outInsets.contentTopInsets = topY
+        outInsets.visibleTopInsets = topY
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+    }
+
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     override fun onCreateInputView(): View {
         predictor = WordPredictor(this)
+        refreshHotPrefs()
+        cachedRecentEmojis = FrostPrefs.getRecentEmojis(this)
         initAudioAndHaptics()
         initClipboardAndOtpWatchers()
         ensureEmojiFontLoaded()
@@ -307,6 +392,16 @@ class FrostKeyboardService : InputMethodService() {
         )
 
         mainKeysContainer = rootView.findViewById(R.id.mainKeysContainer)
+        numberPadContainer = rootView.findViewById(R.id.numberPadContainer)
+        numPadRows = listOf(
+            rootView.findViewById(R.id.numPadRow1),
+            rootView.findViewById(R.id.numPadRow2),
+            rootView.findViewById(R.id.numPadRow3),
+            rootView.findViewById(R.id.numPadRow4)
+        )
+        btnNumBackAbc = rootView.findViewById(R.id.btnNumBackAbc)
+        tvNumPadModeHint = rootView.findViewById(R.id.tvNumPadModeHint)
+
         emojiDrawerContainer = rootView.findViewById(R.id.emojiDrawerContainer)
         emojiSearchBar = rootView.findViewById(R.id.emojiSearchBar)
         tvEmojiSearchHint = rootView.findViewById(R.id.tvEmojiSearchHint)
@@ -330,7 +425,9 @@ class FrostKeyboardService : InputMethodService() {
         btnSpace = rootView.findViewById(R.id.btnSpace)
         txtSpaceLang = rootView.findViewById(R.id.txtSpaceLang)
         btnPeriod = rootView.findViewById(R.id.btnPeriod)
-        btnReturn = rootView.findViewById(R.id.btnReturn)
+        btnReturnContainer = rootView.findViewById(R.id.btnReturnContainer)
+        imgReturn = rootView.findViewById(R.id.imgReturn)
+        txtReturnLabel = rootView.findViewById(R.id.txtReturnLabel)
         btnEmoji = rootView.findViewById(R.id.btnEmoji)
         btnMic = rootView.findViewById(R.id.btnMic)
         btnEmojiBackAbc = rootView.findViewById(R.id.btnEmojiBackAbc)
@@ -351,7 +448,8 @@ class FrostKeyboardService : InputMethodService() {
         setupControlKeys()
         setupEmojiDrawer()
 
-        applySizingAndAppearance()
+        adaptToTypingField(currentInputEditorInfo)
+        applySizingAndAppearance(force = true)
         checkClipboardAndOtpPills()
         updateSuggestions()
         return rootView
@@ -359,21 +457,27 @@ class FrostKeyboardService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        refreshHotPrefs()
+        predictor.refreshCache()
         ensureSoundPackLoaded()
         ensureEmojiFontLoaded()
-        applySizingAndAppearance()
+        applySizingAndAppearance(force = false)
         checkClipboardAndOtpPills()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        refreshHotPrefs()
+        predictor.refreshCache()
         ensureSoundPackLoaded()
         ensureEmojiFontLoaded()
         if (isEmojiOpen) toggleEmojiDrawer(false)
+        userForcedAlphaOnNumField = false
         mode = KeyboardMode.ALPHA
         btnSymbols.text = "123"
+        adaptToTypingField(info)
         buildKeyRows()
-        applySizingAndAppearance()
+        applySizingAndAppearance(force = false)
         checkAutoCapitalize(info)
         checkClipboardAndOtpPills()
         updateSuggestions()
@@ -402,6 +506,7 @@ class FrostKeyboardService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        predictExecutor.shutdownNow()
         try {
             clipboardManager?.removePrimaryClipChangedListener(clipListener)
         } catch (_: Exception) {
@@ -417,6 +522,436 @@ class FrostKeyboardService : InputMethodService() {
         soundPool = null
     }
 
+    private fun refreshHotPrefs() {
+        val vibMs = FrostPrefs.getVibrationMs(this).toLong()
+        val effTheme = FrostPrefs.resolveEffectiveTheme(this)
+        val expressiveTheme = effTheme == "ExpressiveDark" || effTheme == "ExpressiveLight"
+        hot = HotPrefs(
+            soundEnabled = FrostPrefs.isSoundEnabled(this),
+            soundVol = FrostPrefs.getSoundVolume(this) / 100f,
+            hapticsEnabled = FrostPrefs.isHapticsEnabled(this),
+            vibMs = vibMs,
+            popupsEnabled = FrostPrefs.isPopupsEnabled(this),
+            doubleSpacePeriod = FrostPrefs.isDoubleSpacePeriod(this),
+            spaceCursorSwipe = FrostPrefs.isSpaceCursorSwipe(this),
+            smartFieldAdapt = FrostPrefs.isSmartFieldAdaptEnabled(this),
+            autoCap = FrostPrefs.isAutoCapEnabled(this),
+            snippetsAutoExpand = FrostPrefs.isSnippetsAutoExpand(this),
+            boldText = FrostPrefs.isBoldTextEnabled(this),
+            expressiveSpring = FrostPrefs.isExpressiveSpringEnabled(this),
+            expressivePills = FrostPrefs.isExpressivePillKeysEnabled(this) || expressiveTheme,
+            expressiveSugChips = FrostPrefs.isExpressiveSugChipsEnabled(this) || expressiveTheme,
+            dynamicColorApp = FrostPrefs.isDynamicColorAppEnabled(this),
+            isLight = FrostPrefs.isLightTheme(this),
+            isCupertino = FrostPrefs.isCupertinoVideoLayout(this),
+            effectiveTheme = effTheme,
+            keyFontSp = FrostPrefs.getKeyFontSp(this).toFloat()
+        )
+        cachedUiRegularTf = FrostFontHelper.getRegular(this)
+        cachedUiMediumTf = FrostFontHelper.getMedium(this)
+        try {
+            cachedLetterVib = VibrationEffect.createOneShot(vibMs, 130)
+            cachedModVib = VibrationEffect.createOneShot(vibMs, 160)
+        } catch (_: Exception) {
+            cachedLetterVib = null
+            cachedModVib = null
+        }
+    }
+
+    // --- Expressive Spring Key Physics (Zero-Lag GPU Scale) ---
+    private fun animateKeyPressDown(v: View) {
+        if (!hot.expressiveSpring) return
+        v.animate().cancel()
+        v.animate()
+            .scaleX(0.93f)
+            .scaleY(0.91f)
+            .setDuration(38L)
+            .setInterpolator(decelInterpolator)
+            .start()
+    }
+
+    private fun animateKeyRelease(v: View) {
+        if (!hot.expressiveSpring) {
+            if (v.scaleX != 1f || v.scaleY != 1f) {
+                v.scaleX = 1f
+                v.scaleY = 1f
+            }
+            return
+        }
+        v.animate().cancel()
+        v.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(115L)
+            .setInterpolator(springInterpolator)
+            .start()
+    }
+
+    // --- Smart Field Adaptation Logic ---
+    private fun adaptToTypingField(info: EditorInfo?) {
+        val smartEnabled = hot.smartFieldAdapt
+        fieldProfile = if (smartEnabled) detectFieldProfile(info) else FieldProfile.NORMAL
+        currentActionSpec = detectActionSpec(info, smartEnabled)
+
+        val wantsNumPad = smartEnabled &&
+            !userForcedAlphaOnNumField &&
+            (fieldProfile == FieldProfile.NUMBER || fieldProfile == FieldProfile.PHONE || fieldProfile == FieldProfile.DATETIME)
+
+        isNumberPadOpen = wantsNumPad
+        if (::mainKeysContainer.isInitialized) {
+            if (!isEmojiOpen) {
+                mainKeysContainer.visibility = if (isNumberPadOpen) View.GONE else View.VISIBLE
+                numberPadContainer.visibility = if (isNumberPadOpen) View.VISIBLE else View.GONE
+            }
+            if (isNumberPadOpen) {
+                buildAdaptiveNumberPad()
+            }
+            updateActionKeyVisuals()
+        }
+    }
+
+    private fun detectFieldProfile(info: EditorInfo?): FieldProfile {
+        val inputType = info?.inputType ?: return FieldProfile.NORMAL
+        if (inputType == InputType.TYPE_NULL) return FieldProfile.NO_SUGGESTIONS
+
+        val klass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val flags = inputType and InputType.TYPE_MASK_FLAGS
+
+        return when (klass) {
+            InputType.TYPE_CLASS_PHONE -> FieldProfile.PHONE
+            InputType.TYPE_CLASS_DATETIME -> FieldProfile.DATETIME
+            InputType.TYPE_CLASS_NUMBER -> FieldProfile.NUMBER
+            InputType.TYPE_CLASS_TEXT -> {
+                when {
+                    variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                        variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                        variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD -> FieldProfile.PASSWORD
+                    variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                        variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> FieldProfile.EMAIL
+                    variation == InputType.TYPE_TEXT_VARIATION_URI ||
+                        variation == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT -> FieldProfile.URL
+                    (flags and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0 -> FieldProfile.NO_SUGGESTIONS
+                    else -> FieldProfile.NORMAL
+                }
+            }
+            else -> FieldProfile.NORMAL
+        }
+    }
+
+    private fun detectActionSpec(info: EditorInfo?, smartEnabled: Boolean): ActionButtonSpec {
+        if (info == null || !smartEnabled) {
+            return ActionButtonSpec(EditorInfo.IME_ACTION_NONE, false, R.drawable.ic_return, null)
+        }
+        val imeOptions = info.imeOptions
+        val action = imeOptions and EditorInfo.IME_MASK_ACTION
+        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        val isMultiLine = (info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+
+        if (noEnterAction || isMultiLine) {
+            return ActionButtonSpec(EditorInfo.IME_ACTION_NONE, false, R.drawable.ic_return, null)
+        }
+
+        val customLabel = info.actionLabel?.toString()?.trim()
+        if (!customLabel.isNullOrEmpty() && customLabel.length <= 8) {
+            return ActionButtonSpec(action, true, null, customLabel)
+        }
+
+        return when (action) {
+            EditorInfo.IME_ACTION_SEARCH -> ActionButtonSpec(action, true, R.drawable.ic_action_search, null)
+            EditorInfo.IME_ACTION_SEND -> ActionButtonSpec(action, true, R.drawable.ic_action_send, null)
+            EditorInfo.IME_ACTION_GO -> ActionButtonSpec(action, true, null, "Go")
+            EditorInfo.IME_ACTION_DONE -> ActionButtonSpec(action, true, null, "Done")
+            EditorInfo.IME_ACTION_NEXT -> ActionButtonSpec(action, false, null, "Next")
+            EditorInfo.IME_ACTION_PREVIOUS -> ActionButtonSpec(action, false, null, "Prev")
+            else -> ActionButtonSpec(EditorInfo.IME_ACTION_NONE, false, R.drawable.ic_return, null)
+        }
+    }
+
+    private fun isSensitiveOrNoSuggestField(): Boolean {
+        val inputType = currentInputEditorInfo?.inputType ?: 0
+        val isNumPass = (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER &&
+            (inputType and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        return fieldProfile == FieldProfile.PASSWORD ||
+            fieldProfile == FieldProfile.NO_SUGGESTIONS ||
+            fieldProfile == FieldProfile.NUMBER ||
+            fieldProfile == FieldProfile.PHONE ||
+            fieldProfile == FieldProfile.DATETIME ||
+            isNumPass
+    }
+
+    private fun resolveActionRadiusPx(): Float {
+        val d = resources.displayMetrics.density
+        return if (hot.expressivePills) 24f * d else FrostPrefs.getKeyRadiusDp(this) * d
+    }
+
+    private fun updateActionKeyVisuals() {
+        if (!::btnReturnContainer.isInitialized) return
+        val radiusPx = resolveActionRadiusPx()
+        val theme = hot.effectiveTheme
+        val isLight = hot.isLight
+        val spec = currentActionSpec
+        val expressivePalette = if (theme == "ExpressiveDark" || theme == "ExpressiveLight") {
+            MaterialExpressiveHelper.getPalette(this, isLight)
+        } else null
+
+        txtReturnLabel.typeface = cachedUiMediumTf
+
+        if (spec.isAccentBlue) {
+            btnReturnContainer.background = createAccentKeyDrawable(radiusPx, expressivePalette)
+            val accentFg = expressivePalette?.accentText ?: Color.WHITE
+            if (spec.iconRes != null) {
+                imgReturn.visibility = View.VISIBLE
+                txtReturnLabel.visibility = View.GONE
+                imgReturn.setImageResource(spec.iconRes)
+                imgReturn.setColorFilter(accentFg, PorterDuff.Mode.SRC_IN)
+            } else {
+                imgReturn.visibility = View.GONE
+                txtReturnLabel.visibility = View.VISIBLE
+                txtReturnLabel.text = spec.label ?: "Go"
+                txtReturnLabel.setTextColor(accentFg)
+            }
+        } else {
+            btnReturnContainer.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme)
+            val fg = expressivePalette?.fgText ?: if (isLight) Color.parseColor("#1C1D22") else Color.WHITE
+            if (spec.iconRes != null) {
+                imgReturn.visibility = View.VISIBLE
+                txtReturnLabel.visibility = View.GONE
+                imgReturn.setImageResource(spec.iconRes)
+                imgReturn.setColorFilter(fg, PorterDuff.Mode.SRC_IN)
+            } else {
+                imgReturn.visibility = View.GONE
+                txtReturnLabel.visibility = View.VISIBLE
+                txtReturnLabel.text = spec.label ?: "Next"
+                txtReturnLabel.setTextColor(fg)
+            }
+        }
+    }
+
+    private fun createAccentKeyDrawable(radiusPx: Float, palette: MaterialExpressiveHelper.ExpressivePalette?): Drawable {
+        val d = resources.displayMetrics.density
+        val baseColor = palette?.accentBg ?: MaterialExpressiveHelper.getAccentColor(this)
+        val pressedColor = palette?.accentPressed ?: darkenColor(baseColor, 0.78f)
+        val shadowColor = palette?.accentShadow ?: darkenColor(baseColor, 0.55f)
+
+        val normal = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(baseColor)
+        }
+        val shadow = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx + 0.3f * d
+            setColor(shadowColor)
+        }
+        val layeredNormal = LayerDrawable(arrayOf(shadow, normal)).apply {
+            setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
+            setLayerInset(1, 0, 0, 0, (1f * d).toInt())
+        }
+        val pressed = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(pressedColor)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), layeredNormal)
+        }
+    }
+
+    private fun darkenColor(color: Int, factor: Float): Int {
+        val r = (Color.red(color) * factor).toInt().coerceIn(0, 255)
+        val g = (Color.green(color) * factor).toInt().coerceIn(0, 255)
+        val b = (Color.blue(color) * factor).toInt().coerceIn(0, 255)
+        return Color.argb(Color.alpha(color), r, g, b)
+    }
+
+    private fun executeDynamicReturnAction() {
+        if (!isSensitiveOrNoSuggestField()) {
+            learnWordBeforeCursor()
+        }
+        val ic = currentInputConnection ?: return
+        val spec = currentActionSpec
+        if (spec.imeAction != EditorInfo.IME_ACTION_NONE && spec.imeAction != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            val handled = ic.performEditorAction(spec.imeAction)
+            if (!handled) {
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+            }
+        } else {
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        }
+        checkAutoCapitalize(currentInputEditorInfo)
+        updateSuggestions()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildAdaptiveNumberPad() {
+        val d = resources.displayMetrics.density
+        val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
+        val actionRadiusPx = resolveActionRadiusPx()
+        val theme = hot.effectiveTheme
+        val isLight = hot.isLight
+        val expressivePalette = if (theme == "ExpressiveDark" || theme == "ExpressiveLight") {
+            MaterialExpressiveHelper.getPalette(this, isLight)
+        } else null
+        val fgColor = expressivePalette?.fgText ?: if (isLight) Color.parseColor("#141518") else Color.WHITE
+        val iconTint = expressivePalette?.fgText ?: if (isLight) Color.parseColor("#1C1D22") else Color.WHITE
+        val gap = (3.5f * d).toInt()
+        val rowH = ((FrostPrefs.getKeyHeightDp(this) + 4) * d).toInt()
+
+        tvNumPadModeHint.text = when (fieldProfile) {
+            FieldProfile.PHONE -> "Phone Pad"
+            FieldProfile.DATETIME -> "Date & Time Pad"
+            else -> "Number Pad"
+        }
+        tvNumPadModeHint.typeface = cachedUiRegularTf
+        tvNumPadModeHint.setTextColor(expressivePalette?.mutedText ?: if (isLight) Color.parseColor("#6E737D") else Color.parseColor("#8A8D96"))
+        btnNumBackAbc.typeface = cachedUiMediumTf
+        btnNumBackAbc.setTextColor(fgColor)
+
+        val rightTop1 = when (fieldProfile) {
+            FieldProfile.PHONE -> "+"
+            FieldProfile.DATETIME -> "/"
+            else -> "-"
+        }
+        val rightTop2 = when (fieldProfile) {
+            FieldProfile.PHONE -> "-"
+            FieldProfile.DATETIME -> ":"
+            else -> "."
+        }
+        val botLeft = when (fieldProfile) {
+            FieldProfile.PHONE -> "*"
+            FieldProfile.DATETIME -> "-"
+            else -> ","
+        }
+        val botRight = when (fieldProfile) {
+            FieldProfile.PHONE -> "#"
+            FieldProfile.DATETIME -> " "
+            else -> " "
+        }
+
+        val gridSpec = listOf(
+            listOf("1", "2", "3", rightTop1),
+            listOf("4", "5", "6", rightTop2),
+            listOf("7", "8", "9", "__BACK__"),
+            listOf(botLeft, "0", botRight, "__ACTION__")
+        )
+
+        numPadRows.forEachIndexed { rIdx, rowLayout ->
+            rowLayout.removeAllViews()
+            (rowLayout.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.height = rowH
+                rowLayout.layoutParams = lp
+            }
+            gridSpec[rIdx].forEachIndexed { cIdx, token ->
+                val isSideCol = cIdx == 3
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, if (isSideCol) 0.92f else 1f).apply {
+                    setMargins(gap, 0, gap, 0)
+                }
+
+                when (token) {
+                    "__BACK__" -> {
+                        val backBtn = ImageButton(this).apply {
+                            setImageResource(R.drawable.ic_backspace)
+                            setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
+                            scaleType = ImageView.ScaleType.CENTER_INSIDE
+                            background = obtainKeyDrawable(actionRadiusPx, isAction = true, theme = theme)
+                            contentDescription = "Backspace"
+                            layoutParams = lp
+                        }
+                        attachBackspaceTouch(backBtn)
+                        rowLayout.addView(backBtn)
+                    }
+                    "__ACTION__" -> {
+                        val spec = currentActionSpec
+                        val actionBox = FrameLayout(this).apply {
+                            layoutParams = lp
+                            isClickable = true
+                            isFocusable = true
+                            background = if (spec.isAccentBlue) {
+                                createAccentKeyDrawable(actionRadiusPx, expressivePalette)
+                            } else {
+                                obtainKeyDrawable(actionRadiusPx, isAction = true, theme = theme)
+                            }
+                        }
+                        val accentFg = expressivePalette?.accentText ?: Color.WHITE
+                        if (spec.iconRes != null) {
+                            val iv = ImageView(this).apply {
+                                setImageResource(spec.iconRes)
+                                setColorFilter(if (spec.isAccentBlue) accentFg else iconTint, PorterDuff.Mode.SRC_IN)
+                                layoutParams = FrameLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt(), Gravity.CENTER)
+                            }
+                            actionBox.addView(iv)
+                        } else {
+                            val tv = TextView(this).apply {
+                                text = spec.label ?: "Done"
+                                textSize = 15f
+                                typeface = cachedUiMediumTf
+                                setTextColor(if (spec.isAccentBlue) accentFg else fgColor)
+                                gravity = Gravity.CENTER
+                                layoutParams = FrameLayout.LayoutParams(
+                                    FrameLayout.LayoutParams.MATCH_PARENT,
+                                    FrameLayout.LayoutParams.MATCH_PARENT
+                                )
+                            }
+                            actionBox.addView(tv)
+                        }
+                        actionBox.setOnClickListener { v ->
+                            performFeedback(v, KeySoundType.MODIFIER)
+                            executeDynamicReturnAction()
+                        }
+                        rowLayout.addView(actionBox)
+                    }
+                    else -> {
+                        val displayLabel = if (token == " ") "␣" else token
+                        val isActionStyle = isSideCol || (rIdx == 3 && (cIdx == 0 || cIdx == 2))
+                        val tv = TextView(this).apply {
+                            text = displayLabel
+                            textSize = if (token in listOf("0", "1", "2", "3", "4", "5", "6", "7", "8", "9")) 23f else 20f
+                            typeface = cachedUiRegularTf
+                            includeFontPadding = false
+                            setTextColor(fgColor)
+                            gravity = Gravity.CENTER
+                            background = obtainKeyDrawable(
+                                if (isActionStyle) actionRadiusPx else radiusPx,
+                                isAction = isActionStyle,
+                                theme = theme
+                            )
+                            isClickable = true
+                            isFocusable = true
+                            layoutParams = lp
+                            setOnTouchListener { v, event ->
+                                when (event.action) {
+                                    MotionEvent.ACTION_DOWN -> {
+                                        v.isPressed = true
+                                        animateKeyPressDown(v)
+                                        performFeedback(v, KeySoundType.LETTER)
+                                        true
+                                    }
+                                    MotionEvent.ACTION_UP -> {
+                                        v.isPressed = false
+                                        animateKeyRelease(v)
+                                        currentInputConnection?.commitText(token, 1)
+                                        true
+                                    }
+                                    MotionEvent.ACTION_CANCEL -> {
+                                        v.isPressed = false
+                                        animateKeyRelease(v)
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            }
+                        }
+                        rowLayout.addView(tv)
+                    }
+                }
+            }
+        }
+    }
+
     private fun ensureEmojiFontLoaded() {
         val enabled = FrostPrefs.isIosEmojiEnabled(this)
         val customPath = FrostPrefs.getCustomEmojiFontPath(this)
@@ -429,7 +964,6 @@ class FrostKeyboardService : InputMethodService() {
             return
         }
 
-        // Priority 1: User-imported custom iOS emoji .ttf
         if (customPath.isNotBlank()) {
             val f = File(customPath)
             if (f.exists()) {
@@ -441,7 +975,6 @@ class FrostKeyboardService : InputMethodService() {
             }
         }
 
-        // Priority 2: Bundled AppleColorEmoji.ttf (CBDT/CBLC auto-bundled during GitHub Actions build)
         try {
             val assetList = assets.list("fonts")
             if (assetList != null && "AppleColorEmoji.ttf" in assetList) {
@@ -531,14 +1064,33 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
+    private fun popInPill(pill: View) {
+        pill.translationX = 0f
+        pill.translationY = 0f
+        if (pill.visibility != View.VISIBLE) {
+            pill.visibility = View.VISIBLE
+            pill.scaleX = 0.86f
+            pill.scaleY = 0.86f
+            pill.alpha = 0f
+            pill.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .alpha(1f)
+                .setDuration(170L)
+                .setInterpolator(chipSpringInterpolator)
+                .start()
+        } else {
+            pill.alpha = 1f
+            pill.scaleX = 1f
+            pill.scaleY = 1f
+        }
+    }
+
     private fun showOtpPill(code: String) {
         if (!::otpPill.isInitialized || !FrostPrefs.isOtpEnabled(this)) return
         activeOtpCode = code
         otpPillCode.text = code
-        otpPill.translationX = 0f
-        otpPill.translationY = 0f
-        otpPill.alpha = 1f
-        otpPill.visibility = View.VISIBLE
+        popInPill(otpPill)
         clipboardPill.visibility = View.GONE
         suggestionsRow.visibility = View.INVISIBLE
     }
@@ -581,10 +1133,7 @@ class FrostKeyboardService : InputMethodService() {
             if (FrostPrefs.isClipPillEnabled(this)) {
                 activeClipText = rawClip
                 clipboardPillText.text = rawClip.replace("\n", " ")
-                clipboardPill.translationX = 0f
-                clipboardPill.translationY = 0f
-                clipboardPill.alpha = 1f
-                clipboardPill.visibility = View.VISIBLE
+                popInPill(clipboardPill)
                 otpPill.visibility = View.GONE
                 suggestionsRow.visibility = View.INVISIBLE
                 return
@@ -595,7 +1144,7 @@ class FrostKeyboardService : InputMethodService() {
         activeOtpCode = null
         otpPill.visibility = View.GONE
         clipboardPill.visibility = View.GONE
-        suggestionsRow.visibility = View.VISIBLE
+        suggestionsRow.visibility = if (isSensitiveOrNoSuggestField()) View.INVISIBLE else View.VISIBLE
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -651,7 +1200,7 @@ class FrostKeyboardService : InputMethodService() {
                                     v.alpha = 1f
                                     v.scaleX = 1f
                                     v.scaleY = 1f
-                                    suggestionsRow.visibility = View.VISIBLE
+                                    suggestionsRow.visibility = if (isSensitiveOrNoSuggestField()) View.INVISIBLE else View.VISIBLE
                                     updateSuggestions()
                                 }.start()
                             }
@@ -668,7 +1217,7 @@ class FrostKeyboardService : InputMethodService() {
                             v.translationX = 0f
                             v.translationY = 0f
                             v.alpha = 1f
-                            suggestionsRow.visibility = View.VISIBLE
+                            suggestionsRow.visibility = if (isSensitiveOrNoSuggestField()) View.INVISIBLE else View.VISIBLE
                             updateSuggestions()
                         }.start()
                     } else {
@@ -730,7 +1279,7 @@ class FrostKeyboardService : InputMethodService() {
                             performFeedback(v, KeySoundType.MODIFIER)
                             currentInputConnection?.commitText(textToPaste, 1)
                             v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(45L).withEndAction {
-                                v.animate().scaleX(1f).scaleY(1f).setDuration(60L).start()
+                                v.animate().scaleX(1f).scaleY(1f).setDuration(75L).setInterpolator(springInterpolator).start()
                             }.start()
                         }
                     } else if (abs(dx) >= dismissX || dy <= dismissUpY) {
@@ -744,7 +1293,7 @@ class FrostKeyboardService : InputMethodService() {
                             v.translationX = 0f
                             v.translationY = 0f
                             v.alpha = 1f
-                            suggestionsRow.visibility = View.VISIBLE
+                            suggestionsRow.visibility = if (isSensitiveOrNoSuggestField()) View.INVISIBLE else View.VISIBLE
                             updateSuggestions()
                         }.start()
                     } else {
@@ -763,16 +1312,20 @@ class FrostKeyboardService : InputMethodService() {
 
     private fun setupEdgeToEdgeInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
-            lastNavBottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            applyRootPadding()
+            val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            if (bottom != lastNavBottomInset) {
+                lastNavBottomInset = bottom
+                applyRootPadding()
+            }
             clearParentBackgrounds(view)
-            view.post { applyWindowThemeAndBlur() }
+            view.post { applyWindowThemeAndBlur(force = false) }
             WindowInsetsCompat.CONSUMED
         }
 
+        // Only re-apply blur if keyboard dimensions/position actually changed (eliminates frame stutter!)
         rootView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (FrostPrefs.isTransparencyEnabled(this)) {
-                applyWindowThemeAndBlur()
+                applyWindowThemeAndBlur(force = false)
             }
         }
     }
@@ -800,28 +1353,89 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
-    private fun applySizingAndAppearance() {
-        if (!::rootView.isInitialized) return
-        val d = resources.displayMetrics.density
+    private fun computeLayoutSignature(): String {
+        return listOf(
+            FrostPrefs.getKeyHeightDp(this),
+            FrostPrefs.getKeyRadiusDp(this),
+            FrostPrefs.getKeyGapHDp(this),
+            FrostPrefs.getRowGapVDp(this),
+            FrostPrefs.getKeyFontSp(this),
+            FrostPrefs.getSugHeightDp(this),
+            FrostPrefs.getBottomHeightDp(this),
+            hot.effectiveTheme,
+            hot.isCupertino,
+            hot.boldText,
+            FrostPrefs.getFontStyle(this),
+            FrostPrefs.getCustomUiFontPath(this),
+            hot.expressivePills,
+            hot.expressiveSugChips,
+            hot.dynamicColorApp,
+            FrostPrefs.isShowNumberRow(this),
+            FrostPrefs.isShowCommaPeriod(this),
+            FrostPrefs.isVoiceMicVisible(this),
+            FrostPrefs.getCurrentLanguage(this),
+            fieldProfile.name,
+            currentActionSpec.imeAction,
+            currentActionSpec.label ?: "",
+            mode.name
+        ).joinToString("|")
+    }
 
+    private fun applySizingAndAppearance(force: Boolean) {
+        if (!::rootView.isInitialized) return
+        val sig = computeLayoutSignature()
+        if (!force && sig == lastLayoutSignature) {
+            applyWindowThemeAndBlur(force = false)
+            return
+        }
+        lastLayoutSignature = sig
+        drawableStateCache.clear()
+
+        val d = resources.displayMetrics.density
         val keyH = (FrostPrefs.getKeyHeightDp(this) * d).toInt()
         val rowGap = (FrostPrefs.getRowGapVDp(this) * d).toInt()
         val sugH = (FrostPrefs.getSugHeightDp(this) * d).toInt()
         val bottomH = (FrostPrefs.getBottomHeightDp(this) * d).toInt()
         val keyGapH = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
         val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
-        val theme = FrostPrefs.resolveEffectiveTheme(this)
-        val isLight = FrostPrefs.isLightTheme(this)
-        val isCupertino = FrostPrefs.isCupertinoVideoLayout(this)
+        val actionRadiusPx = resolveActionRadiusPx()
+        val theme = hot.effectiveTheme
+        val isLight = hot.isLight
+        val isCupertino = hot.isCupertino
         val showNumbers = FrostPrefs.isShowNumberRow(this)
-        val showCommaPeriod = FrostPrefs.isShowCommaPeriod(this)
+        val expressivePalette = if (theme == "ExpressiveDark" || theme == "ExpressiveLight") {
+            MaterialExpressiveHelper.getPalette(this, isLight)
+        } else null
 
-        val fgColor = if (isLight) Color.parseColor("#141518") else Color.WHITE
-        val sugColor = if (isLight) Color.parseColor("#2A2C32") else Color.parseColor("#C2C2CA")
+        val showFieldFlanking = fieldProfile == FieldProfile.EMAIL || fieldProfile == FieldProfile.URL
+        val showFlankingKeys = showFieldFlanking || FrostPrefs.isShowCommaPeriod(this)
+
+        when (fieldProfile) {
+            FieldProfile.EMAIL -> {
+                btnComma.text = "@"
+                btnComma.textSize = 17.5f
+                btnPeriod.text = "."
+                btnPeriod.textSize = 19f
+            }
+            FieldProfile.URL -> {
+                btnComma.text = "."
+                btnComma.textSize = 19f
+                btnPeriod.text = ".com"
+                btnPeriod.textSize = 13.5f
+            }
+            else -> {
+                btnComma.text = ","
+                btnComma.textSize = 19f
+                btnPeriod.text = "."
+                btnPeriod.textSize = 19f
+            }
+        }
+
+        val fgColor = expressivePalette?.fgText ?: if (isLight) Color.parseColor("#141518") else Color.WHITE
+        val sugColor = expressivePalette?.fgText ?: if (isLight) Color.parseColor("#2A2C32") else Color.parseColor("#C2C2CA")
         val divColor = if (isLight) Color.parseColor("#C7CBD4") else Color.parseColor("#33FFFFFF")
-        val spaceHintColor = if (isLight) Color.parseColor("#9A9FA8") else Color.parseColor("#9A9AA0")
+        val spaceHintColor = expressivePalette?.mutedText ?: if (isLight) Color.parseColor("#8A909B") else Color.parseColor("#9A9AA0")
 
-        // Spacebar language label: Cupertino Video layout centers "English (US)" like video 00:10; default iOS keeps bottom-right "EN"
         val spaceLp = txtSpaceLang.layoutParams as FrameLayout.LayoutParams
         if (isCupertino) {
             txtSpaceLang.text = FrostPrefs.getCurrentLanguageFullName(this)
@@ -835,57 +1449,93 @@ class FrostKeyboardService : InputMethodService() {
             txtSpaceLang.setPadding(0, 0, (8 * d).toInt(), (3 * d).toInt())
         }
         txtSpaceLang.layoutParams = spaceLp
+        txtSpaceLang.typeface = cachedUiRegularTf
         txtSpaceLang.setTextColor(spaceHintColor)
 
-        // Suggestion bar + Dividers + Pills theme colors
-        sugSlots.forEach { it.setTextColor(sugColor) }
+        // Suggestion Bar: Expressive Floating Chips vs Classic Clean Dividers
+        val useChips = hot.expressiveSugChips
+        sugDiv1.visibility = if (useChips) View.GONE else View.VISIBLE
+        sugDiv2.visibility = if (useChips) View.GONE else View.VISIBLE
         sugDiv1.setBackgroundColor(divColor)
         sugDiv2.setBackgroundColor(divColor)
 
+        val chipBgColor = expressivePalette?.chipBg
+            ?: if (isLight) Color.parseColor("#F5F7FA") else Color.parseColor("#323338")
+        val chipMarginH = if (useChips) (4 * d).toInt() else 0
+        val chipMarginV = if (useChips) (4 * d).toInt() else 0
+
+        sugSlots.forEach { slot ->
+            slot.setTextColor(sugColor)
+            slot.setTypeface(cachedUiMediumTf)
+            (slot.container.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.setMargins(chipMarginH, chipMarginV, chipMarginH, chipMarginV)
+                slot.container.layoutParams = lp
+            }
+            if (useChips) {
+                slot.container.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 18f * d
+                    setColor(chipBgColor)
+                }
+                slot.container.alpha = if (slot.currentText.isBlank()) 0f else 1f
+            } else {
+                slot.container.setBackgroundResource(android.R.color.transparent)
+                slot.container.alpha = 1f
+            }
+        }
+
         clipboardPill.setBackgroundResource(if (isLight) R.drawable.bg_clipboard_pill_light else R.drawable.bg_clipboard_pill)
+        clipboardPillText.typeface = cachedUiMediumTf
         clipboardPillText.setTextColor(if (isLight) Color.parseColor("#141518") else Color.WHITE)
+
         otpPill.setBackgroundResource(if (isLight) R.drawable.bg_otp_pill_light else R.drawable.bg_otp_pill)
+        otpPillLabel.typeface = cachedUiMediumTf
         otpPillLabel.setTextColor(if (isLight) Color.parseColor("#148557") else Color.parseColor("#88F5C8"))
+        otpPillCode.typeface = cachedUiMediumTf
         otpPillCode.setTextColor(if (isLight) Color.parseColor("#0D261C") else Color.WHITE)
 
-        // Emoji icon: Cupertino Video layout uses outlined smiley (00:01); default uses solid smiley
-        btnEmoji.setImageResource(if (isCupertino) R.drawable.ic_emoji_outlined else R.drawable.ic_emoji)
+        // In Light Mode (or Cupertino layout), emoji button is strictly OUTLINES ONLY!
+        val useOutlinedEmoji = isLight || isCupertino
+        btnEmoji.setImageResource(if (useOutlinedEmoji) R.drawable.ic_emoji_outlined else R.drawable.ic_emoji)
         btnMic.visibility = if (FrostPrefs.isVoiceMicVisible(this)) View.VISIBLE else View.GONE
         btnEmojiMic.visibility = if (FrostPrefs.isVoiceMicVisible(this)) View.VISIBLE else View.GONE
 
-        // Tint all vector icons cleanly for Light vs Dark mode
-        val iconTint = if (isLight) Color.parseColor("#1C1D22") else Color.WHITE
-        val mutedIconTint = if (isLight) Color.parseColor("#3B3E46") else Color.parseColor("#EAEAEF")
+        val iconTint = expressivePalette?.fgText ?: if (isLight) Color.parseColor("#1C1D22") else Color.WHITE
+        val mutedIconTint = expressivePalette?.mutedText ?: if (isLight) Color.parseColor("#353840") else Color.parseColor("#EAEAEF")
         imgShift.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
         btnBackspace.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
-        btnReturn.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
         btnEmoji.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
         btnMic.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
         btnEmojiBackspace.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
         btnEmojiMic.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
 
+        txtShiftSymbol.typeface = cachedUiMediumTf
         txtShiftSymbol.setTextColor(fgColor)
+        btnSymbols.typeface = cachedUiMediumTf
         btnSymbols.setTextColor(fgColor)
+        btnComma.typeface = cachedUiRegularTf
         btnComma.setTextColor(fgColor)
+        btnPeriod.typeface = cachedUiRegularTf
         btnPeriod.setTextColor(fgColor)
+        btnEmojiBackAbc.typeface = cachedUiMediumTf
         btnEmojiBackAbc.setTextColor(fgColor)
 
-        // Emoji drawer search bar & header light/dark styling
         val searchBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 19f * d
             setColor(if (isLight) Color.WHITE else Color.parseColor("#33343A"))
         }
         emojiSearchBar.background = searchBg
+        tvEmojiSearchHint.typeface = cachedUiRegularTf
         tvEmojiSearchHint.setTextColor(if (isLight) Color.parseColor("#7D828C") else Color.parseColor("#9A9DA6"))
+        tvEmojiCategoryTitle.typeface = cachedUiMediumTf
         tvEmojiCategoryTitle.setTextColor(if (isLight) Color.parseColor("#656A74") else Color.parseColor("#9A9DA6"))
 
-        // Update floating key popup bubble styling for Light/Dark & Cupertino pill roundness
-        val popupRadius = if (isCupertino) 20f * d else 11f * d
+        val popupRadius = if (isCupertino || hot.expressivePills) 20f * d else 11f * d
         val popupBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = popupRadius
-            setColor(if (isLight) Color.WHITE else Color.parseColor("#545458"))
+            setColor(expressivePalette?.letterKeyTop ?: if (isLight) Color.WHITE else Color.parseColor("#545458"))
             setStroke(
                 (1f * d).toInt().coerceAtLeast(1),
                 if (isLight) Color.parseColor("#CFD4DE") else Color.parseColor("#707076")
@@ -894,7 +1544,6 @@ class FrostKeyboardService : InputMethodService() {
         popupText.background = popupBg
         popupText.setTextColor(fgColor)
 
-        // Number row visibility & height
         numberRow.visibility = if (showNumbers) View.VISIBLE else View.GONE
         val numH = (keyH * 0.84f).toInt().coerceAtLeast((30 * d).toInt())
         (numberRow.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
@@ -903,20 +1552,32 @@ class FrostKeyboardService : InputMethodService() {
             numberRow.layoutParams = lp
         }
 
-        // Comma & Period keys flanking Spacebar
-        btnComma.visibility = if (showCommaPeriod) View.VISIBLE else View.GONE
-        btnPeriod.visibility = if (showCommaPeriod) View.VISIBLE else View.GONE
+        btnComma.visibility = if (showFlankingKeys) View.VISIBLE else View.GONE
+        btnPeriod.visibility = if (showFlankingKeys) View.VISIBLE else View.GONE
+        val isUrlRight = fieldProfile == FieldProfile.URL
+        (btnComma.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = 1.0f
+            btnComma.layoutParams = lp
+        }
+        (btnPeriod.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = if (isUrlRight) 1.35f else 1.0f
+            btnPeriod.layoutParams = lp
+        }
         (btnSpace.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = if (showCommaPeriod) 3.65f else 4.95f
+            lp.weight = when {
+                !showFlankingKeys -> 4.95f
+                isUrlRight -> 3.30f
+                else -> 3.65f
+            }
             btnSpace.layoutParams = lp
         }
         (btnSymbols.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = if (showCommaPeriod) 2.1f else 2.45f
+            lp.weight = if (showFlankingKeys) 2.1f else 2.45f
             btnSymbols.layoutParams = lp
         }
-        (btnReturn.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = if (showCommaPeriod) 2.1f else 2.45f
-            btnReturn.layoutParams = lp
+        (btnReturnContainer.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = if (showFlankingKeys) 2.1f else 2.45f
+            btnReturnContainer.layoutParams = lp
         }
 
         (suggestionBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
@@ -949,8 +1610,9 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         numberKeys.forEach { tv ->
+            tv.typeface = cachedUiRegularTf
             tv.setTextColor(fgColor)
-            tv.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
+            tv.background = obtainKeyDrawable(radiusPx, isAction = false, theme = theme)
             (tv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.setMargins(keyGapH, 0, keyGapH, 0)
                 tv.layoutParams = lp
@@ -958,36 +1620,66 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         letterKeys.forEach { tv ->
+            tv.typeface = cachedUiRegularTf
             tv.setTextColor(fgColor)
-            tv.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
+            tv.background = obtainKeyDrawable(radiusPx, isAction = false, theme = theme)
             (tv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.setMargins(keyGapH, 0, keyGapH, 0)
                 tv.layoutParams = lp
             }
         }
 
-        btnShiftContainer.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
-        btnBackspace.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
-        btnSymbols.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
-        btnComma.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
-        btnSpace.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
-        btnPeriod.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
-        btnReturn.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnShiftContainer.background = obtainKeyDrawable(actionRadiusPx, isAction = true, theme = theme)
+        btnBackspace.background = obtainKeyDrawable(actionRadiusPx, isAction = true, theme = theme)
+        btnSymbols.background = obtainKeyDrawable(actionRadiusPx, isAction = true, theme = theme)
+        btnComma.background = obtainKeyDrawable(actionRadiusPx, isAction = true, theme = theme)
+        btnSpace.background = obtainKeyDrawable(actionRadiusPx, isAction = false, theme = theme)
+        btnPeriod.background = obtainKeyDrawable(actionRadiusPx, isAction = true, theme = theme)
 
+        updateActionKeyVisuals()
+        if (isNumberPadOpen) {
+            buildAdaptiveNumberPad()
+        }
         refreshKeyLabels()
         if (isEmojiOpen) {
             refreshEmojiSearchChips()
             refreshEmojiCategory()
         }
         applyRootPadding()
-        applyWindowThemeAndBlur()
+        applyWindowThemeAndBlur(force = true)
     }
 
-    private fun createKeyDrawable(radiusPx: Float, isAction: Boolean, theme: String): Drawable {
+    // Fast cached drawable instantiation (avoids rebuilding 35+ Drawable trees repeatedly!)
+    private fun obtainKeyDrawable(radiusPx: Float, isAction: Boolean, theme: String): Drawable {
+        val cacheKey = "${radiusPx.toInt()}|$isAction|$theme"
+        val existing = drawableStateCache[cacheKey]?.newDrawable(resources)
+        if (existing != null) return existing
+        val created = buildKeyDrawable(radiusPx, isAction, theme)
+        created.constantState?.let { drawableStateCache[cacheKey] = it }
+        return created
+    }
+
+    private fun buildKeyDrawable(radiusPx: Float, isAction: Boolean, theme: String): Drawable {
         val d = resources.displayMetrics.density
         val normalBg = when (theme) {
+            "ExpressiveDark", "ExpressiveLight" -> {
+                val p = MaterialExpressiveHelper.getPalette(this, theme == "ExpressiveLight")
+                val shadow = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx + 0.3f * d
+                    setColor(p.letterKeyShadow)
+                }
+                val face = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx
+                    setColor(if (isAction) p.actionKeyBg else p.letterKeyTop)
+                }
+                LayerDrawable(arrayOf(shadow, face)).apply {
+                    setLayerInset(0, 0, (1.0f * d).toInt(), 0, 0)
+                    setLayerInset(1, 0, 0, 0, (1.0f * d).toInt())
+                }
+            }
             "Light" -> {
-                // Exact Cupertino Light Mode from video_1.mp4: Pure white keys with crisp soft shadow
                 val shadow = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = radiusPx + 0.3f * d
@@ -1092,6 +1784,10 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         val pressedColor = when (theme) {
+            "ExpressiveDark", "ExpressiveLight" -> {
+                val p = MaterialExpressiveHelper.getPalette(this, theme == "ExpressiveLight")
+                if (isAction) p.actionKeyPressed else p.letterKeyPressed
+            }
             "Light", "BlurGlassLight" -> Color.parseColor("#CFD4DE")
             "BlurGlass" -> Color.argb(152, 175, 178, 188)
             "Frost" -> Color.parseColor("#426C99")
@@ -1127,10 +1823,19 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
-    private fun applyWindowThemeAndBlur() {
+    private fun applyWindowThemeAndBlur(force: Boolean) {
         val win = window?.window ?: return
         val d = resources.displayMetrics.density
-        val topCornerPx = (if (FrostPrefs.isCupertinoVideoLayout(this)) 26f else 20f) * d
+        val effTheme = hot.effectiveTheme
+        val blurRadius = FrostPrefs.getBlurRadius(this)
+        val tintPercent = FrostPrefs.getTintPercent(this)
+        val loc = IntArray(2)
+        rootView.getLocationInWindow(loc)
+        val blurSig = "$effTheme|$blurRadius|$tintPercent|${loc[1]}|${rootView.height}|${hot.isCupertino}"
+        if (!force && blurSig == lastBlurSignature) return
+        lastBlurSignature = blurSig
+
+        val topCornerPx = (if (hot.isCupertino || effTheme == "ExpressiveDark" || effTheme == "ExpressiveLight") 26f else 20f) * d
 
         WindowCompat.setDecorFitsSystemWindows(win, false)
         win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
@@ -1145,21 +1850,19 @@ class FrostKeyboardService : InputMethodService() {
             win.isNavigationBarContrastEnforced = false
         }
 
-        // Flip system navigation pill color dark on Light Mode, light on Dark Mode
-        val isLight = FrostPrefs.isLightTheme(this)
-        WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = isLight
+        WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = hot.isLight
 
         win.decorView.setBackgroundColor(Color.TRANSPARENT)
         clearParentBackgrounds(rootView)
 
-        when (FrostPrefs.resolveEffectiveTheme(this)) {
+        when (effTheme) {
             "BlurGlass" -> {
                 val status = SamsungBlurHelper.applyGlassBlur(
                     context = this,
                     win = win,
                     targetView = rootView,
-                    blurRadius = FrostPrefs.getBlurRadius(this),
-                    tintPercent = FrostPrefs.getTintPercent(this),
+                    blurRadius = blurRadius,
+                    tintPercent = tintPercent,
                     topCornerPx = topCornerPx,
                     isLight = false
                 )
@@ -1170,12 +1873,18 @@ class FrostKeyboardService : InputMethodService() {
                     context = this,
                     win = win,
                     targetView = rootView,
-                    blurRadius = FrostPrefs.getBlurRadius(this),
-                    tintPercent = FrostPrefs.getTintPercent(this),
+                    blurRadius = blurRadius,
+                    tintPercent = tintPercent,
                     topCornerPx = topCornerPx,
                     isLight = true
                 )
                 FrostPrefs.setLastBlurStatus(this, status)
+            }
+            "ExpressiveDark", "ExpressiveLight" -> {
+                val p = MaterialExpressiveHelper.getPalette(this, effTheme == "ExpressiveLight")
+                SamsungBlurHelper.clearAllBlur(win, rootView)
+                rootView.background = buildSolidDeckDrawable(topCornerPx, p.deckTop, p.deckBottom, p.deckRim)
+                FrostPrefs.setLastBlurStatus(this, if (effTheme == "ExpressiveLight") "M3 Expressive Light (Dynamic)" else "M3 Expressive Dark (Dynamic)")
             }
             "Light" -> {
                 SamsungBlurHelper.clearAllBlur(win, rootView)
@@ -1239,13 +1948,12 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     private fun showKeyPopup(anchor: View, label: String, isEmoji: Boolean = false) {
-        if (!FrostPrefs.isPopupsEnabled(this)) return
-        if (!rootView.isAttachedToWindow) return
+        if (!hot.popupsEnabled || !rootView.isAttachedToWindow) return
 
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
 
         val density = resources.displayMetrics.density
-        val isCupertino = FrostPrefs.isCupertinoVideoLayout(this)
+        val isCupertino = hot.isCupertino
         val popupW = if (isEmoji) {
             (54 * density).toInt()
         } else if (isCupertino) {
@@ -1261,7 +1969,7 @@ class FrostKeyboardService : InputMethodService() {
             (54 * density).toInt()
         }
 
-        popupText.typeface = if (isEmoji) emojiTypeface else Typeface.create("sans-serif", Typeface.NORMAL)
+        popupText.typeface = if (isEmoji) emojiTypeface else cachedUiRegularTf
         popupText.textSize = if (isEmoji) 32f else (if (isCupertino) 30f else 27f)
         popupText.text = label
         popupWindow.width = popupW
@@ -1313,7 +2021,6 @@ class FrostKeyboardService : InputMethodService() {
                 if (rawLabel.isBlank()) return@setOnClickListener
                 performFeedback(v, KeySoundType.MODIFIER)
 
-                // Strip curly quotes if user tapped slot 1 (“word”)
                 val chosen = rawLabel.removePrefix("\u201C").removeSuffix("\u201D")
                 val ic = currentInputConnection ?: return@setOnClickListener
                 val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
@@ -1323,11 +2030,10 @@ class FrostKeyboardService : InputMethodService() {
                     ic.deleteSurroundingText(partial.length, 0)
                 }
                 ic.commitText("$chosen ", 1)
-                if (!chosen.contains(" ")) predictor.learn(chosen)
+                if (!chosen.contains(" ") && !isSensitiveOrNoSuggestField()) predictor.learn(chosen)
 
-                // Subtle iOS tap confirmation pulse
-                v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(45L).withEndAction {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(70L).start()
+                v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(40L).withEndAction {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(100L).setInterpolator(springInterpolator).start()
                 }.start()
 
                 if (isShifted && !isCapsLock) {
@@ -1360,12 +2066,12 @@ class FrostKeyboardService : InputMethodService() {
                 KeyboardMode.SYMBOLS_1 -> {
                     mode = KeyboardMode.SYMBOLS_2
                     buildKeyRows()
-                    applySizingAndAppearance()
+                    applySizingAndAppearance(force = false)
                 }
                 KeyboardMode.SYMBOLS_2 -> {
                     mode = KeyboardMode.SYMBOLS_1
                     buildKeyRows()
-                    applySizingAndAppearance()
+                    applySizingAndAppearance(force = false)
                 }
             }
         }
@@ -1377,17 +2083,46 @@ class FrostKeyboardService : InputMethodService() {
             mode = if (mode == KeyboardMode.ALPHA) KeyboardMode.SYMBOLS_1 else KeyboardMode.ALPHA
             btnSymbols.text = if (mode == KeyboardMode.ALPHA) "123" else "ABC"
             buildKeyRows()
-            applySizingAndAppearance()
+            applySizingAndAppearance(force = false)
+        }
+
+        btnNumBackAbc.setOnClickListener {
+            performFeedback(it, KeySoundType.MODIFIER)
+            userForcedAlphaOnNumField = true
+            isNumberPadOpen = false
+            numberPadContainer.visibility = View.GONE
+            mainKeysContainer.visibility = View.VISIBLE
+            applySizingAndAppearance(force = false)
         }
 
         btnComma.setOnClickListener {
             performFeedback(it, KeySoundType.LETTER)
-            commitCharacter(",")
+            commitCharacter(btnComma.text.toString())
+        }
+
+        btnComma.setOnLongClickListener {
+            if (fieldProfile == FieldProfile.URL) {
+                performFeedback(it, KeySoundType.MODIFIER)
+                commitCharacter("/")
+                true
+            } else {
+                false
+            }
         }
 
         btnPeriod.setOnClickListener {
             performFeedback(it, KeySoundType.LETTER)
-            commitCharacter(".")
+            commitCharacter(btnPeriod.text.toString())
+        }
+
+        btnPeriod.setOnLongClickListener {
+            if (fieldProfile == FieldProfile.URL) {
+                performFeedback(it, KeySoundType.MODIFIER)
+                commitCharacter("/")
+                true
+            } else {
+                false
+            }
         }
 
         val swipeStepPx = 14f * resources.displayMetrics.density
@@ -1400,7 +2135,7 @@ class FrostKeyboardService : InputMethodService() {
                 FrostPrefs.cycleLanguage(this)
                 performFeedback(btnSpace, KeySoundType.MODIFIER)
                 buildKeyRows()
-                applySizingAndAppearance()
+                applySizingAndAppearance(force = false)
             }
         }
 
@@ -1408,6 +2143,7 @@ class FrostKeyboardService : InputMethodService() {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
+                    animateKeyPressDown(v)
                     lastTrackX = event.x
                     didSwipeCursor = false
                     didLongPressLang = false
@@ -1415,7 +2151,7 @@ class FrostKeyboardService : InputMethodService() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (FrostPrefs.isSpaceCursorSwipe(this)) {
+                    if (hot.spaceCursorSwipe) {
                         val dx = event.x - lastTrackX
                         if (abs(dx) >= swipeStepPx) {
                             mainHandler.removeCallbacks(longPressLangRunnable)
@@ -1426,7 +2162,7 @@ class FrostKeyboardService : InputMethodService() {
                                 currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
                                 currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
                             }
-                            if (FrostPrefs.isHapticsEnabled(this)) {
+                            if (hot.hapticsEnabled) {
                                 v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                             }
                             lastTrackX = event.x
@@ -1437,6 +2173,7 @@ class FrostKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_UP -> {
                     mainHandler.removeCallbacks(longPressLangRunnable)
                     v.isPressed = false
+                    animateKeyRelease(v)
                     if (!didSwipeCursor && !didLongPressLang) {
                         handleSpacebarTap(v)
                     } else if (didSwipeCursor) {
@@ -1447,27 +2184,34 @@ class FrostKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_CANCEL -> {
                     mainHandler.removeCallbacks(longPressLangRunnable)
                     v.isPressed = false
+                    animateKeyRelease(v)
                     true
                 }
                 else -> false
             }
         }
 
-        btnReturn.setOnClickListener {
-            performFeedback(it, KeySoundType.MODIFIER)
-            learnWordBeforeCursor()
-            val imeAction = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
-                ?: EditorInfo.IME_ACTION_UNSPECIFIED
-            val isMultiLine = (currentInputEditorInfo?.inputType ?: 0) and EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE != 0
-
-            if (!isMultiLine && imeAction != EditorInfo.IME_ACTION_NONE && imeAction != EditorInfo.IME_ACTION_UNSPECIFIED) {
-                currentInputConnection?.performEditorAction(imeAction)
-            } else {
-                currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-                currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        btnReturnContainer.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    animateKeyPressDown(v)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    animateKeyRelease(v)
+                    performFeedback(v, KeySoundType.MODIFIER)
+                    executeDynamicReturnAction()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    animateKeyRelease(v)
+                    true
+                }
+                else -> false
             }
-            checkAutoCapitalize(currentInputEditorInfo)
-            updateSuggestions()
         }
 
         btnEmoji.setOnClickListener {
@@ -1509,14 +2253,16 @@ class FrostKeyboardService : InputMethodService() {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
+                    animateKeyPressDown(v)
                     performFeedback(v, KeySoundType.DELETE)
                     deleteTicks = 0
                     deleteOneChar()
-                    mainHandler.postDelayed(deleteRunnable, 240L)
+                    mainHandler.postDelayed(deleteRunnable, 230L)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
+                    animateKeyRelease(v)
                     mainHandler.removeCallbacks(deleteRunnable)
                     true
                 }
@@ -1531,9 +2277,12 @@ class FrostKeyboardService : InputMethodService() {
         val now = System.currentTimeMillis()
         val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
 
+        val sensitive = isSensitiveOrNoSuggestField()
+        val disableSmartPunct = sensitive || fieldProfile == FieldProfile.EMAIL || fieldProfile == FieldProfile.URL
+
         val typedWord = predictor.extractCurrentWord(before)
-        if (typedWord.isNotEmpty()) {
-            if (FrostPrefs.isSnippetsAutoExpand(this)) {
+        if (typedWord.isNotEmpty() && !sensitive) {
+            if (hot.snippetsAutoExpand) {
                 val expansion = predictor.findExactSnippet(typedWord)
                 if (expansion != null) {
                     ic.deleteSurroundingText(typedWord.length, 0)
@@ -1546,7 +2295,8 @@ class FrostKeyboardService : InputMethodService() {
             predictor.learn(typedWord)
         }
 
-        if (FrostPrefs.isDoubleSpacePeriod(this) &&
+        if (!disableSmartPunct &&
+            hot.doubleSpacePeriod &&
             now - lastSpaceTapTime < 320L &&
             before.length >= 2 &&
             before.endsWith(" ") &&
@@ -1601,18 +2351,18 @@ class FrostKeyboardService : InputMethodService() {
         val d = resources.displayMetrics.density
         val marginPx = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
         val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
-        val theme = FrostPrefs.resolveEffectiveTheme(this)
-        val fgColor = if (FrostPrefs.isLightTheme(this)) Color.parseColor("#141518") else Color.WHITE
+        val theme = hot.effectiveTheme
+        val fgColor = if (hot.isLight) Color.parseColor("#141518") else Color.WHITE
 
         numberRowKeys.forEach { num ->
             val tv = TextView(this).apply {
                 text = num
                 textSize = 17.5f
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                typeface = cachedUiRegularTf
                 includeFontPadding = false
                 setTextColor(fgColor)
                 gravity = Gravity.CENTER
-                background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
+                background = obtainKeyDrawable(radiusPx, isAction = false, theme = theme)
                 isClickable = true
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -1622,18 +2372,21 @@ class FrostKeyboardService : InputMethodService() {
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
                             v.isPressed = true
+                            animateKeyPressDown(v)
                             performFeedback(v, KeySoundType.LETTER)
                             showKeyPopup(v, num)
                             true
                         }
                         MotionEvent.ACTION_UP -> {
                             v.isPressed = false
+                            animateKeyRelease(v)
                             hideKeyPopupDelayed()
                             commitCharacter(num)
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             v.isPressed = false
+                            animateKeyRelease(v)
                             dismissPopupImmediately()
                             true
                         }
@@ -1657,7 +2410,7 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     private fun buildKeyRows() {
-        val isCupertino = FrostPrefs.isCupertinoVideoLayout(this)
+        val isCupertino = hot.isCupertino
         val rows = when (mode) {
             KeyboardMode.ALPHA -> getAlphaRowsForLanguage()
             KeyboardMode.SYMBOLS_1 -> if (isCupertino) cupertinoSymbolRows1 else symbolRows1
@@ -1680,18 +2433,18 @@ class FrostKeyboardService : InputMethodService() {
         val d = resources.displayMetrics.density
         val marginPx = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
         val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
-        val theme = FrostPrefs.resolveEffectiveTheme(this)
-        val fgColor = if (FrostPrefs.isLightTheme(this)) Color.parseColor("#141518") else Color.WHITE
+        val theme = hot.effectiveTheme
+        val fgColor = if (hot.isLight) Color.parseColor("#141518") else Color.WHITE
 
         keys.forEach { rawLabel ->
             val keyView = TextView(this).apply {
                 text = rawLabel
-                textSize = FrostPrefs.getKeyFontSp(this@FrostKeyboardService).toFloat()
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                textSize = hot.keyFontSp
+                typeface = cachedUiRegularTf
                 includeFontPadding = false
                 setTextColor(fgColor)
                 gravity = Gravity.CENTER
-                background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
+                background = obtainKeyDrawable(radiusPx, isAction = false, theme = theme)
                 isClickable = true
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(
@@ -1707,18 +2460,21 @@ class FrostKeyboardService : InputMethodService() {
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
                             v.isPressed = true
+                            animateKeyPressDown(v)
                             performFeedback(v, KeySoundType.LETTER)
                             showKeyPopup(v, labelNow)
                             true
                         }
                         MotionEvent.ACTION_UP -> {
                             v.isPressed = false
+                            animateKeyRelease(v)
                             hideKeyPopupDelayed()
                             commitCharacter(labelNow)
                             true
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             v.isPressed = false
+                            animateKeyRelease(v)
                             dismissPopupImmediately()
                             true
                         }
@@ -1742,9 +2498,16 @@ class FrostKeyboardService : InputMethodService() {
         updateSuggestions()
     }
 
+    private fun setTextSizeIfChanged(tv: TextView, sp: Float) {
+        val desiredPx = sp * resources.displayMetrics.scaledDensity
+        if (abs(tv.textSize - desiredPx) > 0.5f) {
+            tv.textSize = sp
+        }
+    }
+
     private fun refreshKeyLabels() {
-        val baseSp = FrostPrefs.getKeyFontSp(this).toFloat()
-        val iconTint = if (FrostPrefs.isLightTheme(this)) Color.parseColor("#1C1D22") else Color.WHITE
+        val baseSp = hot.keyFontSp
+        val iconTint = if (hot.isLight) Color.parseColor("#1C1D22") else Color.WHITE
         when (mode) {
             KeyboardMode.ALPHA -> {
                 imgShift.visibility = View.VISIBLE
@@ -1758,29 +2521,44 @@ class FrostKeyboardService : InputMethodService() {
                 )
                 imgShift.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
                 val upper = isShifted || isCapsLock
+                val targetSp = if (upper) (baseSp - 2f).coerceAtLeast(13f) else baseSp
                 letterKeys.forEach { tv ->
                     val current = tv.text.toString()
-                    tv.text = if (upper) current.uppercase() else current.lowercase()
-                    tv.textSize = if (upper) (baseSp - 2f).coerceAtLeast(13f) else baseSp
+                    val next = if (upper) current.uppercase() else current.lowercase()
+                    if (next != current) tv.text = next
+                    setTextSizeIfChanged(tv, targetSp)
                 }
             }
             KeyboardMode.SYMBOLS_1 -> {
                 imgShift.visibility = View.GONE
                 txtShiftSymbol.visibility = View.VISIBLE
                 txtShiftSymbol.text = "#+="
-                letterKeys.forEach { it.textSize = (baseSp - 1f).coerceAtLeast(14f) }
+                val targetSp = (baseSp - 1f).coerceAtLeast(14f)
+                letterKeys.forEach { setTextSizeIfChanged(it, targetSp) }
             }
             KeyboardMode.SYMBOLS_2 -> {
                 imgShift.visibility = View.GONE
                 txtShiftSymbol.visibility = View.VISIBLE
                 txtShiftSymbol.text = "123"
-                letterKeys.forEach { it.textSize = (baseSp - 1f).coerceAtLeast(14f) }
+                val targetSp = (baseSp - 1f).coerceAtLeast(14f)
+                letterKeys.forEach { setTextSizeIfChanged(it, targetSp) }
             }
         }
     }
 
     private fun checkAutoCapitalize(info: EditorInfo?) {
-        if (!FrostPrefs.isAutoCapEnabled(this) || mode != KeyboardMode.ALPHA || isCapsLock) return
+        if (!hot.autoCap || mode != KeyboardMode.ALPHA || isCapsLock) return
+        if (fieldProfile == FieldProfile.EMAIL ||
+            fieldProfile == FieldProfile.URL ||
+            fieldProfile == FieldProfile.PASSWORD ||
+            fieldProfile == FieldProfile.NO_SUGGESTIONS
+        ) {
+            if (isShifted) {
+                isShifted = false
+                refreshKeyLabels()
+            }
+            return
+        }
         val ic = currentInputConnection ?: return
         val inputType = info?.inputType ?: 0
         val capsFlag = inputType and (
@@ -1801,23 +2579,51 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     private fun learnWordBeforeCursor() {
+        if (isSensitiveOrNoSuggestField()) return
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: return
         val word = predictor.extractCurrentWord(before)
         if (word.isNotEmpty()) predictor.learn(word)
     }
 
+    // Async background prediction pipeline — ZERO UI thread stalls while typing fast!
     private fun updateSuggestions() {
         suggestRunnable?.let { mainHandler.removeCallbacks(it) }
-        val r = Runnable { runSuggestionUpdate() }
+        val r = Runnable { dispatchBackgroundSuggestionUpdate() }
         suggestRunnable = r
-        mainHandler.postDelayed(r, 38L)
+        mainHandler.postDelayed(r, 32L)
     }
 
-    private fun runSuggestionUpdate() {
-        val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: ""
-        val res = predictor.getSuggestionResult(before)
-        sugSlots.forEachIndexed { idx, slot ->
-            slot.setTextAnimated(res.items.getOrElse(idx) { "" })
+    private fun dispatchBackgroundSuggestionUpdate() {
+        if (isSensitiveOrNoSuggestField()) {
+            sugSlots.forEach { it.setTextAnimated("", hot.expressiveSugChips) }
+            if (otpPill.visibility != View.VISIBLE && clipboardPill.visibility != View.VISIBLE) {
+                suggestionsRow.visibility = View.INVISIBLE
+            }
+            return
+        }
+        if (otpPill.visibility != View.VISIBLE && clipboardPill.visibility != View.VISIBLE) {
+            suggestionsRow.visibility = View.VISIBLE
+        }
+        val seq = predictSeq.incrementAndGet()
+        val ic = currentInputConnection ?: return
+        val useChips = hot.expressiveSugChips
+
+        predictExecutor.execute {
+            val before = try {
+                ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
+            } catch (_: Exception) {
+                ""
+            }
+            if (predictSeq.get() != seq) return@execute
+            val res = predictor.getSuggestionResult(before)
+            if (predictSeq.get() != seq) return@execute
+            mainHandler.post {
+                if (predictSeq.get() == seq && ::rootView.isInitialized) {
+                    sugSlots.forEachIndexed { idx, slot ->
+                        slot.setTextAnimated(res.items.getOrElse(idx) { "" }, useChips)
+                    }
+                }
+            }
         }
     }
 
@@ -1834,7 +2640,6 @@ class FrostKeyboardService : InputMethodService() {
 
         attachBackspaceTouch(btnEmojiBackspace)
 
-        // Search Emoji bar toggles quick keyword chips
         emojiSearchBar.setOnClickListener {
             performFeedback(it, KeySoundType.MODIFIER)
             val showChips = emojiQuickSearchRow.visibility != View.VISIBLE
@@ -1883,12 +2688,14 @@ class FrostKeyboardService : InputMethodService() {
     private fun refreshEmojiSearchChips() {
         emojiSearchChips.removeAllViews()
         val d = resources.displayMetrics.density
-        val isLight = FrostPrefs.isLightTheme(this)
+        val isLight = hot.isLight
+        val accent = MaterialExpressiveHelper.getAccentColor(this)
         EmojiData.quickSearchFilters.forEach { (name, list) ->
             val selected = activeEmojiFilterName == name
             val chip = TextView(this).apply {
                 text = "${list.first()} $name"
                 textSize = 12.5f
+                typeface = cachedUiMediumTf
                 setTextColor(
                     when {
                         selected -> Color.WHITE
@@ -1901,7 +2708,7 @@ class FrostKeyboardService : InputMethodService() {
                     cornerRadius = 14f * d
                     setColor(
                         when {
-                            selected -> Color.parseColor("#2B7CF6")
+                            selected -> accent
                             isLight -> Color.WHITE
                             else -> Color.parseColor("#383940")
                         }
@@ -1932,18 +2739,23 @@ class FrostKeyboardService : InputMethodService() {
         isEmojiOpen = open
         dismissPopupImmediately()
         suggestionBar.visibility = if (open) View.GONE else View.VISIBLE
-        mainKeysContainer.visibility = if (open) View.GONE else View.VISIBLE
-        emojiDrawerContainer.visibility = if (open) View.VISIBLE else View.GONE
         if (open) {
+            mainKeysContainer.visibility = View.GONE
+            numberPadContainer.visibility = View.GONE
+            emojiDrawerContainer.visibility = View.VISIBLE
             ensureEmojiFontLoaded()
             refreshEmojiSearchChips()
             refreshEmojiCategory()
+        } else {
+            emojiDrawerContainer.visibility = View.GONE
+            mainKeysContainer.visibility = if (isNumberPadOpen) View.GONE else View.VISIBLE
+            numberPadContainer.visibility = if (isNumberPadOpen) View.VISIBLE else View.GONE
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun refreshEmojiCategory() {
-        val isLight = FrostPrefs.isLightTheme(this)
+        val isLight = hot.isLight
         val activeTabBg = if (isLight) R.drawable.bg_emoji_tab_active_light else R.drawable.bg_emoji_tab_active
         val activeTabColor = if (isLight) Color.parseColor("#141518") else Color.WHITE
         val inactiveTabColor = if (isLight) Color.parseColor("#7D828C") else Color.parseColor("#8A8D96")
@@ -1962,7 +2774,7 @@ class FrostKeyboardService : InputMethodService() {
             }
             selectedEmojiTab == 0 -> {
                 tvEmojiCategoryTitle.text = EmojiData.categories[0].title
-                FrostPrefs.getRecentEmojis(this)
+                cachedRecentEmojis
             }
             else -> {
                 val cat = EmojiData.categories[selectedEmojiTab]
@@ -1986,19 +2798,21 @@ class FrostKeyboardService : InputMethodService() {
                 tv.typeface = tf
                 tv.text = emoji
 
-                // Touch preview bubble matching video_1.mp4 (00:18 & 00:21)!
                 tv.setOnTouchListener { v, event ->
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
                             showKeyPopup(v, emoji, isEmoji = true)
-                            v.animate().scaleX(1.16f).scaleY(1.16f).setDuration(60L).start()
+                            v.animate().scaleX(1.16f).scaleY(1.16f).setDuration(55L).start()
                             true
                         }
                         MotionEvent.ACTION_UP -> {
-                            v.animate().scaleX(1f).scaleY(1f).setDuration(75L).start()
+                            v.animate().scaleX(1f).scaleY(1f).setDuration(85L).setInterpolator(springInterpolator).start()
                             hideKeyPopupDelayed()
                             performFeedback(v, KeySoundType.LETTER)
                             currentInputConnection?.commitText(emoji, 1)
+                            cachedRecentEmojis.remove(emoji)
+                            cachedRecentEmojis.add(0, emoji)
+                            if (cachedRecentEmojis.size > 32) cachedRecentEmojis.removeAt(cachedRecentEmojis.lastIndex)
                             FrostPrefs.addRecentEmoji(this@FrostKeyboardService, emoji)
                             true
                         }
@@ -2015,14 +2829,14 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
+    // Zero-allocation keypress feedback!
     private fun performFeedback(view: View, type: KeySoundType) {
-        if (FrostPrefs.isHapticsEnabled(this)) {
-            val durMs = FrostPrefs.getVibrationMs(this).toLong()
+        if (hot.hapticsEnabled) {
             val vib = vibrator
-            if (vib != null && vib.hasVibrator()) {
+            val eff = if (type == KeySoundType.LETTER) cachedLetterVib else cachedModVib
+            if (vib != null && eff != null) {
                 try {
-                    val amp = if (type == KeySoundType.LETTER) 130 else 160
-                    vib.vibrate(VibrationEffect.createOneShot(durMs, amp))
+                    vib.vibrate(eff)
                 } catch (_: Exception) {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 }
@@ -2031,8 +2845,8 @@ class FrostKeyboardService : InputMethodService() {
             }
         }
 
-        if (FrostPrefs.isSoundEnabled(this)) {
-            val vol = FrostPrefs.getSoundVolume(this) / 100f
+        if (hot.soundEnabled) {
+            val vol = hot.soundVol
             val sid = when (type) {
                 KeySoundType.LETTER -> soundClickId
                 KeySoundType.DELETE -> soundDeleteId

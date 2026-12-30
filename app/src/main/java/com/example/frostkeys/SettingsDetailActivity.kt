@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Bundle
@@ -65,6 +66,24 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
+    private val importUiFontLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val uri = res.data?.data ?: return@registerForActivityResult
+            try {
+                val dest = File(filesDir, "custom_ui_font.ttf")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                FrostPrefs.setCustomUiFontPath(this, dest.absolutePath)
+                FrostPrefs.setFontStyle(this, "custom")
+                Toast.makeText(this, "Custom font applied to app & keyboard!", Toast.LENGTH_SHORT).show()
+                renderCurrentPage()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not import font file", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private val importEmojiFontLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
             val uri = res.data?.data ?: return@registerForActivityResult
@@ -104,6 +123,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             try {
                 val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
                 if (FrostPrefs.importBackupJson(this, json)) {
+                    FrostFontHelper.invalidateCache()
                     Toast.makeText(this, "Backup restored!", Toast.LENGTH_SHORT).show()
                     renderCurrentPage()
                 } else {
@@ -151,6 +171,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             PAGE_PRIVACY -> buildPrivacyPage()
             PAGE_BACKUP -> buildBackupPage()
         }
+        FrostFontHelper.applyToHierarchy(window.decorView, this)
     }
 
     // --- 1. LANGUAGES ---
@@ -187,7 +208,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         addHintText("Tip: When 2 or more languages are enabled, long-press the Spacebar to switch instantly.")
     }
 
-    // --- 2. LAYOUT & INPUT (Includes optional Cupertino Video Layout — NOT default!) ---
+    // --- 2. LAYOUT & INPUT ---
     private fun buildLayoutInputPage() {
         tvDetailTitle.text = "Layout & Input"
         addSectionLabel("KEYBOARD LAYOUT STYLE")
@@ -206,10 +227,13 @@ class SettingsDetailActivity : AppCompatActivity() {
                 renderCurrentPage()
             }
         }
-        addHintText("Cupertino switches to pill-rounded keys, centered 'English (US)' spacebar, large rounded popups, outlined emoji icon, and the 10-key symbol row shown in the video.")
 
         addSectionLabel("INPUT OPTIONS")
         val optCard = addGroupCard()
+        addSwitchRow(optCard, "Auto-Adjust to Typing Field (Email, URL, Number, Search)", FrostPrefs.isSmartFieldAdaptEnabled(this)) {
+            FrostPrefs.setSmartFieldAdaptEnabled(this, it)
+        }
+        addDivider(optCard)
         addSwitchRow(optCard, "Dedicated Number Row (1–0)", FrostPrefs.isShowNumberRow(this)) {
             FrostPrefs.setShowNumberRow(this, it)
         }
@@ -227,7 +251,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 3. KEYBOARD LAYOUT EDITOR (RESIZE EVERYTHING) ---
+    // --- 3. KEYBOARD LAYOUT EDITOR ---
     private fun buildLayoutEditorPage() {
         tvDetailTitle.text = "Keyboard Layout Editor"
         addSectionLabel("RESIZE EVERYTHING")
@@ -268,7 +292,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 4. TYPING & WRITING + OTP AUTO-DETECT ---
+    // --- 4. TYPING & WRITING + OTP ---
     private fun buildTypingPage() {
         tvDetailTitle.text = "Typing & Writing"
         addSectionLabel("OTP AUTO-DETECT PILL")
@@ -312,7 +336,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 5. APPEARANCE (LIGHT MODE, AUTO, DARK, BLUR GLASS + iOS EMOJI FONT) ---
+    // --- 5. APPEARANCE (THEMES + MATERIAL 3 EXPRESSIVE + iOS FONT + BOLD TEXT + iOS EMOJIS) ---
     private fun buildAppearancePage() {
         tvDetailTitle.text = "Appearance"
         addSectionLabel("KEYBOARD THEME")
@@ -320,8 +344,10 @@ class SettingsDetailActivity : AppCompatActivity() {
         val cur = FrostPrefs.getThemeMode(this)
         val themes = listOf(
             "Solid" to "Solid Matte Dark (Default)",
-            "Light" to "Light Mode (iOS Light · White Keys)",
+            "Light" to "Light Mode (iOS Light · Outlined Emoji)",
             "Auto" to "Auto (Follow System Dark / Light)",
+            "ExpressiveDark" to "Material Expressive Dark (Wallpaper Dynamic)",
+            "ExpressiveLight" to "Material Expressive Light (Wallpaper Dynamic)",
             "BlurGlass" to "Blur Glass Dark (One UI 8 Blur)",
             "BlurGlassLight" to "Blur Glass Light (One UI 8 Light Blur)",
             "Oled" to "OLED Pure Black",
@@ -334,6 +360,64 @@ class SettingsDetailActivity : AppCompatActivity() {
                 renderCurrentPage()
             }
         }
+
+        addSectionLabel("FONT & TYPOGRAPHY")
+        val fontCard = addGroupCard()
+        val curFont = FrostPrefs.getFontStyle(this)
+        val hasCustomUiFont = FrostPrefs.getCustomUiFontPath(this).let { it.isNotBlank() && File(it).exists() }
+        val bundledIosLabel = if (FrostFontHelper.hasBundledIosFont(this)) {
+            "iOS Font (Bundled Inter / SF Style ✓)"
+        } else {
+            "iOS Style (Clean Sans)"
+        }
+        val fonts = listOf(
+            "ios" to bundledIosLabel,
+            "system" to "Android System Font",
+            "custom" to if (hasCustomUiFont) "Custom Imported Font ✓" else "Custom Font (Import .ttf below)"
+        )
+        fonts.forEachIndexed { idx, (key, title) ->
+            if (idx > 0) addDivider(fontCard)
+            addChoiceRow(fontCard, title, curFont == key) {
+                if (key == "custom" && !hasCustomUiFont) {
+                    Toast.makeText(this, "Tap 'Import Custom Font (.ttf / .otf)' below first", Toast.LENGTH_SHORT).show()
+                } else {
+                    FrostPrefs.setFontStyle(this, key)
+                    renderCurrentPage()
+                }
+            }
+        }
+        addDivider(fontCard)
+        addSwitchRow(fontCard, "Bold Text (App & Keyboard)", FrostPrefs.isBoldTextEnabled(this)) {
+            FrostPrefs.setBoldTextEnabled(this, it)
+            renderCurrentPage()
+        }
+        addActionButton("Import Custom Font (.ttf / .otf)", isFrost = true) {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            importUiFontLauncher.launch(intent)
+        }
+
+        addSectionLabel("MATERIAL 3 EXPRESSIVE")
+        val expCard = addGroupCard()
+        addSwitchRow(expCard, "Expressive Spring Key Physics", FrostPrefs.isExpressiveSpringEnabled(this)) {
+            FrostPrefs.setExpressiveSpringEnabled(this, it)
+        }
+        addDivider(expCard)
+        addSwitchRow(expCard, "Expressive Pill Modifiers (Space / Shift / Action)", FrostPrefs.isExpressivePillKeysEnabled(this)) {
+            FrostPrefs.setExpressivePillKeysEnabled(this, it)
+        }
+        addDivider(expCard)
+        addSwitchRow(expCard, "Floating Expressive Suggestion Chips", FrostPrefs.isExpressiveSugChipsEnabled(this)) {
+            FrostPrefs.setExpressiveSugChipsEnabled(this, it)
+        }
+        addDivider(expCard)
+        addSwitchRow(expCard, "Dynamic Wallpaper Accent Color", FrostPrefs.isDynamicColorAppEnabled(this)) {
+            FrostPrefs.setDynamicColorAppEnabled(this, it)
+            renderCurrentPage()
+        }
+        addHintText("Expressive Spring Physics, Pill Modifiers, and Floating Chips work on top of ANY theme (including Solid Matte and Light Mode).")
 
         addSectionLabel("iOS EMOJIS")
         val emojiCard = addGroupCard()
@@ -612,7 +696,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     private fun buildBackupPage() {
         tvDetailTitle.text = "Backup & Restore"
         addSectionLabel("LOCAL JSON BACKUP")
-        addHintText("Export all your Frost Keys sizes, theme, snippets, clipboard history, and learned dictionary into a single portable .json file.")
+        addHintText("Export all your Frost Keys sizes, theme, font, expressive settings, snippets, clipboard history, and learned dictionary into a single portable .json file.")
 
         addActionButton("Export Settings Backup (.json)", isFrost = true) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -634,6 +718,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         addSectionLabel("RESET")
         addActionButton("Factory Reset All Settings", isDanger = true) {
             FrostPrefs.factoryReset(this)
+            FrostFontHelper.invalidateCache()
             Toast.makeText(this, "All settings reset to factory defaults", Toast.LENGTH_SHORT).show()
             renderCurrentPage()
         }
@@ -715,6 +800,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     }
 
     private fun addChoiceRow(parent: LinearLayout, label: String, selected: Boolean, onClick: () -> Unit) {
+        val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -726,13 +812,13 @@ class SettingsDetailActivity : AppCompatActivity() {
         val tv = TextView(this).apply {
             text = label
             textSize = 15.5f
-            setTextColor(if (selected) Color.parseColor("#8ED6FF") else Color.parseColor("#E8E8EE"))
+            setTextColor(if (selected) accentSoft else Color.parseColor("#E8E8EE"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val check = TextView(this).apply {
             text = if (selected) "✓" else ""
             textSize = 17f
-            setTextColor(Color.parseColor("#6EC6FF"))
+            setTextColor(accentSoft)
         }
         row.addView(tv)
         row.addView(check)
@@ -740,6 +826,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     }
 
     private fun addInfoRow(parent: LinearLayout, label: String, value: String) {
+        val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, dp(10))
@@ -752,7 +839,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         val t2 = TextView(this).apply {
             text = value
             textSize = 14.5f
-            setTextColor(Color.parseColor("#8ED6FF"))
+            setTextColor(accentSoft)
         }
         row.addView(t1)
         row.addView(t2)
@@ -796,6 +883,9 @@ class SettingsDetailActivity : AppCompatActivity() {
     }
 
     private fun addActionButton(text: String, isFrost: Boolean = false, isDanger: Boolean = false, onClick: () -> Unit) {
+        val d = resources.displayMetrics.density
+        val accentContainer = MaterialExpressiveHelper.getAccentContainerDark(this)
+        val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
         val btn = Button(this).apply {
             this.text = text
             isAllCaps = false
@@ -803,17 +893,20 @@ class SettingsDetailActivity : AppCompatActivity() {
             setTextColor(
                 when {
                     isDanger -> Color.parseColor("#FFD6DA")
-                    isFrost -> Color.parseColor("#D8F0FF")
+                    isFrost -> accentSoft
                     else -> Color.WHITE
                 }
             )
-            setBackgroundResource(
-                when {
-                    isDanger -> R.drawable.bg_btn_danger
-                    isFrost -> R.drawable.bg_btn_frost
-                    else -> R.drawable.bg_btn_dark
+            if (isFrost) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 16f * d
+                    setColor(accentContainer)
+                    setStroke((1f * d).toInt().coerceAtLeast(1), accentSoft)
                 }
-            )
+            } else {
+                setBackgroundResource(if (isDanger) R.drawable.bg_btn_danger else R.drawable.bg_btn_dark)
+            }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(46)
