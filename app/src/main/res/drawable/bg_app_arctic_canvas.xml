@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Deep arctic midnight base -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#07101E"
+                android:centerY="0.28"
+                android:endColor="#04070D"
+                android:startColor="#0A192F" />
+        </shape>
+    </item>
+    <!-- Soft luminous glacial aurora bloom near top -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.5"
+                android:centerY="0.06"
+                android:endColor="#0004070D"
+                android:gradientRadius="360dp"
+                android:startColor="#342688D9"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Subtle cool indigo secondary glow on lower right -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.88"
+                android:centerY="0.72"
+                android:endColor="#0004070D"
+                android:gradientRadius="320dp"
+                android:startColor="#1E5E5CE6"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

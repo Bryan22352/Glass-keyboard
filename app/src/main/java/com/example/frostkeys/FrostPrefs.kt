@@ -32,6 +32,17 @@ object FrostPrefs {
     private const val KEY_BOTTOM_HEIGHT_DP = "bottom_height_dp"
     private const val KEY_KB_ROUNDED_ENABLED = "kb_rounded_corners_enabled"
     private const val KEY_KB_CORNER_RADIUS_DP = "kb_corner_radius_dp"
+    private const val KEY_KB_BOTTOM_ROUNDED_ENABLED = "kb_bottom_rounded_enabled"
+    private const val KEY_KB_BOTTOM_CORNER_RADIUS_DP = "kb_bottom_corner_radius_dp"
+    private const val KEY_IOS27_GLASS_SHEEN = "ios27_glass_sheen_enabled"
+
+    // Multi-Animation Engine preferences
+    private const val KEY_ANIM_MASTER = "anim_master_enabled"
+    private const val KEY_ANIM_KEY_PRESS = "anim_key_press_style"       // off, ios_crisp, liquid_bounce, glass_glow, ripple_lift
+    private const val KEY_ANIM_KEY_POPUP = "anim_key_popup_style"       // instant, ios_scale, liquid_spring, fade_glide
+    private const val KEY_ANIM_SUGGESTIONS = "anim_suggestions_style"   // off, ios_slide, liquid_morph, horizontal_glide, soft_fade
+    private const val KEY_ANIM_DRAWERS = "anim_drawers_style"           // off, ios_smooth, liquid_spring, zoom_fade
+    private const val KEY_ANIM_PILLS = "anim_pills_style"               // off, spring_pop, drop_in, liquid_fade
 
     // Typing & Writing + OTP
     private const val KEY_POPUPS = "popups_enabled"
@@ -255,6 +266,48 @@ object FrostPrefs {
     fun getEffectiveKbCornerRadiusDp(context: Context): Int =
         if (isKbRoundedEnabled(context)) getKbCornerRadiusDp(context) else 0
 
+    fun isKbBottomRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, false)
+    fun setKbBottomRoundedEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, v).apply()
+
+    fun getKbBottomCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 22).coerceIn(0, 36)
+    fun setKbBottomCornerRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, dp.coerceIn(0, 36)).apply()
+
+    fun getEffectiveKbBottomCornerRadiusDp(context: Context): Int =
+        if (isKbBottomRoundedEnabled(context)) getKbBottomCornerRadiusDp(context) else 0
+
+    fun isIos27GlassSheenEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_IOS27_GLASS_SHEEN, true)
+    fun setIos27GlassSheenEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_IOS27_GLASS_SHEEN, v).apply()
+
+    // --- Animations & Motion ---
+    fun isAnimationsMasterEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ANIM_MASTER, true)
+    fun setAnimationsMasterEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_ANIM_MASTER, v).apply()
+
+    fun getKeyPressAnim(context: Context): String = prefs(context).getString(KEY_ANIM_KEY_PRESS, "ios_crisp") ?: "ios_crisp"
+    fun setKeyPressAnim(context: Context, style: String) = prefs(context).edit().putString(KEY_ANIM_KEY_PRESS, style).apply()
+
+    fun getKeyPopupAnim(context: Context): String = prefs(context).getString(KEY_ANIM_KEY_POPUP, "ios_scale") ?: "ios_scale"
+    fun setKeyPopupAnim(context: Context, style: String) = prefs(context).edit().putString(KEY_ANIM_KEY_POPUP, style).apply()
+
+    fun getSuggestionsAnim(context: Context): String = prefs(context).getString(KEY_ANIM_SUGGESTIONS, "ios_slide") ?: "ios_slide"
+    fun setSuggestionsAnim(context: Context, style: String) = prefs(context).edit().putString(KEY_ANIM_SUGGESTIONS, style).apply()
+
+    fun getDrawersAnim(context: Context): String = prefs(context).getString(KEY_ANIM_DRAWERS, "ios_smooth") ?: "ios_smooth"
+    fun setDrawersAnim(context: Context, style: String) = prefs(context).edit().putString(KEY_ANIM_DRAWERS, style).apply()
+
+    fun getPillsAnim(context: Context): String = prefs(context).getString(KEY_ANIM_PILLS, "spring_pop") ?: "spring_pop"
+    fun setPillsAnim(context: Context, style: String) = prefs(context).edit().putString(KEY_ANIM_PILLS, style).apply()
+
+    fun getAnimationSummaryLabel(context: Context): String {
+        if (!isAnimationsMasterEnabled(context)) return "Off"
+        return when (getKeyPressAnim(context)) {
+            "liquid_bounce" -> "Liquid Bounce"
+            "glass_glow" -> "Glass Glow"
+            "ripple_lift" -> "Ripple Lift"
+            "off" -> "Minimal"
+            else -> "iOS 27 Fluid"
+        }
+    }
+
     fun resetSizesToDefault(context: Context) {
         prefs(context).edit()
             .putInt(KEY_HEIGHT_DP, 42)
@@ -266,6 +319,8 @@ object FrostPrefs {
             .putInt(KEY_BOTTOM_HEIGHT_DP, 40)
             .putBoolean(KEY_KB_ROUNDED_ENABLED, true)
             .putInt(KEY_KB_CORNER_RADIUS_DP, 26)
+            .putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, false)
+            .putInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 22)
             .apply()
     }
 
@@ -349,8 +404,8 @@ object FrostPrefs {
     fun getThemeDisplayLabel(context: Context): String = when (getThemeMode(context)) {
         "Light" -> "Light Mode"
         "Auto" -> "Auto (System)"
-        "BlurGlass" -> "Blur Glass Dark"
-        "BlurGlassLight" -> "Blur Glass Light"
+        "BlurGlass" -> "iOS 27 Glass Dark"
+        "BlurGlassLight" -> "iOS 27 Glass Light"
         "Oled" -> "OLED Black"
         "Frost" -> "Frost Ice"
         else -> "Solid Matte"
@@ -594,7 +649,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 19)
+        root.put("version", 20)
         root.put("data", data)
         return root.toString(2)
     }

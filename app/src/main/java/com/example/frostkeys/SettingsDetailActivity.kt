@@ -35,6 +35,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         const val PAGE_LAYOUT_EDITOR = "layout_editor"
         const val PAGE_TYPING = "typing"
         const val PAGE_APPEARANCE = "appearance"
+        const val PAGE_ANIMATIONS = "animations"
         const val PAGE_SOUND = "sound"
         const val PAGE_VOICE = "voice"
         const val PAGE_CLIPBOARD = "clipboard"
@@ -206,6 +207,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             PAGE_LAYOUT_EDITOR -> buildLayoutEditorPage()
             PAGE_TYPING -> buildTypingPage()
             PAGE_APPEARANCE -> buildAppearancePage()
+            PAGE_ANIMATIONS -> buildAnimationsPage()
             PAGE_SOUND -> buildSoundPage()
             PAGE_VOICE -> buildVoicePage()
             PAGE_CLIPBOARD -> buildClipboardPage()
@@ -345,14 +347,25 @@ class SettingsDetailActivity : AppCompatActivity() {
             FrostPrefs.setBottomHeightDp(this, it)
         }
         addDivider(card)
-        addSwitchRow(card, "Rounded Keyboard Top Corners", FrostPrefs.isKbRoundedEnabled(this)) {
+        addSwitchRow(card, "Rounded Top Corners", FrostPrefs.isKbRoundedEnabled(this)) {
             FrostPrefs.setKbRoundedEnabled(this, it)
             renderCurrentPage()
         }
         if (FrostPrefs.isKbRoundedEnabled(this)) {
             addDivider(card)
-            addSliderRow(card, "Keyboard Corner Roundness", FrostPrefs.getKbCornerRadiusDp(this), 0, 36, "dp") {
+            addSliderRow(card, "Top Corner Roundness", FrostPrefs.getKbCornerRadiusDp(this), 0, 36, "dp") {
                 FrostPrefs.setKbCornerRadiusDp(this, it)
+            }
+        }
+        addDivider(card)
+        addSwitchRow(card, "Rounded Bottom Corners (iOS 27 Floating)", FrostPrefs.isKbBottomRoundedEnabled(this)) {
+            FrostPrefs.setKbBottomRoundedEnabled(this, it)
+            renderCurrentPage()
+        }
+        if (FrostPrefs.isKbBottomRoundedEnabled(this)) {
+            addDivider(card)
+            addSliderRow(card, "Bottom Corner Roundness", FrostPrefs.getKbBottomCornerRadiusDp(this), 0, 36, "dp") {
+                FrostPrefs.setKbBottomCornerRadiusDp(this, it)
             }
         }
 
@@ -425,8 +438,8 @@ class SettingsDetailActivity : AppCompatActivity() {
             "Solid" to "Solid Matte Dark (Default)",
             "Light" to "Light Mode (iOS Light · White Keys)",
             "Auto" to "Auto (Follow System Dark / Light)",
-            "BlurGlass" to "Blur Glass Dark (One UI 8 Blur)",
-            "BlurGlassLight" to "Blur Glass Light (One UI 8 Light Blur)",
+            "BlurGlass" to "iOS 27 Liquid Glass Dark (One UI Blur)",
+            "BlurGlassLight" to "iOS 27 Liquid Glass Light (One UI Blur)",
             "Oled" to "OLED Pure Black",
             "Frost" to "Frost Ice Blue"
         )
@@ -506,14 +519,29 @@ class SettingsDetailActivity : AppCompatActivity() {
 
         addSectionLabel("KEYBOARD SHAPE & KEY TINT")
         val shapeCard = addGroupCard()
-        addSwitchRow(shapeCard, "Rounded Keyboard Top Corners", FrostPrefs.isKbRoundedEnabled(this)) {
+        addSwitchRow(shapeCard, "iOS 27 Liquid Glass Specular Sheen", FrostPrefs.isIos27GlassSheenEnabled(this)) {
+            FrostPrefs.setIos27GlassSheenEnabled(this, it)
+        }
+        addDivider(shapeCard)
+        addSwitchRow(shapeCard, "Rounded Top Corners", FrostPrefs.isKbRoundedEnabled(this)) {
             FrostPrefs.setKbRoundedEnabled(this, it)
             renderCurrentPage()
         }
         if (FrostPrefs.isKbRoundedEnabled(this)) {
             addDivider(shapeCard)
-            addSliderRow(shapeCard, "Keyboard Corner Roundness", FrostPrefs.getKbCornerRadiusDp(this), 0, 36, "dp") {
+            addSliderRow(shapeCard, "Top Corner Roundness", FrostPrefs.getKbCornerRadiusDp(this), 0, 36, "dp") {
                 FrostPrefs.setKbCornerRadiusDp(this, it)
+            }
+        }
+        addDivider(shapeCard)
+        addSwitchRow(shapeCard, "Rounded Bottom Corners (Floating Sheet)", FrostPrefs.isKbBottomRoundedEnabled(this)) {
+            FrostPrefs.setKbBottomRoundedEnabled(this, it)
+            renderCurrentPage()
+        }
+        if (FrostPrefs.isKbBottomRoundedEnabled(this)) {
+            addDivider(shapeCard)
+            addSliderRow(shapeCard, "Bottom Corner Roundness", FrostPrefs.getKbBottomCornerRadiusDp(this), 0, 36, "dp") {
+                FrostPrefs.setKbBottomCornerRadiusDp(this, it)
             }
         }
         addDivider(shapeCard)
@@ -581,6 +609,111 @@ class SettingsDetailActivity : AppCompatActivity() {
         addDivider(blurCard)
         addSliderRow(blurCard, "Deck Smoke Tint (Default: 34%)", FrostPrefs.getTintPercent(this), 5, 80, "%") {
             FrostPrefs.setTintPercent(this, it)
+        }
+    }
+
+    // --- 5B. ANIMATIONS & MOTION (Per-Element Animation Toggles & Pickers) ---
+    private fun buildAnimationsPage() {
+        tvDetailTitle.text = "Animations & Motion"
+
+        addSectionLabel("MOTION ENGINE")
+        val masterCard = addGroupCard()
+        val masterOn = FrostPrefs.isAnimationsMasterEnabled(this)
+        addSwitchRow(masterCard, "Enable Keyboard Animations", masterOn) { enabled ->
+            FrostPrefs.setAnimationsMasterEnabled(this, enabled)
+            renderCurrentPage()
+        }
+
+        if (!masterOn) {
+            addHintText("All animations are turned off for raw instant response. Flip the switch on to customize animations for key presses, popups, suggestions, drawers, and pills.")
+            return
+        }
+
+        addSectionLabel("KEY PRESS ANIMATION")
+        val kpCard = addGroupCard()
+        val curKp = FrostPrefs.getKeyPressAnim(this)
+        val kpStyles = listOf(
+            "off" to "Off (Instant)",
+            "ios_crisp" to "iOS 27 Crisp (Subtle Tactile Scale)",
+            "liquid_bounce" to "Liquid Bounce (Elastic Spring Rebound)",
+            "glass_glow" to "Glass Glow (Luminous Specular Flash)",
+            "ripple_lift" to "Ripple Lift (Micro Floating Lift)"
+        )
+        kpStyles.forEachIndexed { idx, (key, title) ->
+            if (idx > 0) addDivider(kpCard)
+            addChoiceRow(kpCard, title, curKp == key) {
+                FrostPrefs.setKeyPressAnim(this, key)
+                renderCurrentPage()
+            }
+        }
+
+        addSectionLabel("KEY POPUP BUBBLE ANIMATION")
+        val popCard = addGroupCard()
+        val curPop = FrostPrefs.getKeyPopupAnim(this)
+        val popStyles = listOf(
+            "instant" to "Instant Snap (Zero Motion)",
+            "ios_scale" to "iOS Scale (Smooth Rise & Bloom)",
+            "liquid_spring" to "Liquid Spring (Elastic Pop-Up)",
+            "fade_glide" to "Fade Glide (Silky Opacity Float)"
+        )
+        popStyles.forEachIndexed { idx, (key, title) ->
+            if (idx > 0) addDivider(popCard)
+            addChoiceRow(popCard, title, curPop == key) {
+                FrostPrefs.setKeyPopupAnim(this, key)
+                renderCurrentPage()
+            }
+        }
+
+        addSectionLabel("SUGGESTION BAR ANIMATION")
+        val sugCard = addGroupCard()
+        val curSug = FrostPrefs.getSuggestionsAnim(this)
+        val sugStyles = listOf(
+            "off" to "Off (Instant Swap)",
+            "ios_slide" to "iOS Slide (Vertical Cross-Fade)",
+            "liquid_morph" to "Liquid Morph (Spring Scale & Fade)",
+            "horizontal_glide" to "Horizontal Glide (Side Sweep)",
+            "soft_fade" to "Soft Fade (Clean Cross-Dissolve)"
+        )
+        sugStyles.forEachIndexed { idx, (key, title) ->
+            if (idx > 0) addDivider(sugCard)
+            addChoiceRow(sugCard, title, curSug == key) {
+                FrostPrefs.setSuggestionsAnim(this, key)
+                renderCurrentPage()
+            }
+        }
+
+        addSectionLabel("DRAWER & PANEL TRANSITIONS (EMOJI / NUMPAD)")
+        val drwCard = addGroupCard()
+        val curDrw = FrostPrefs.getDrawersAnim(this)
+        val drwStyles = listOf(
+            "off" to "Off (Instant Switch)",
+            "ios_smooth" to "iOS Smooth (Slide & Fade)",
+            "liquid_spring" to "Liquid Spring (Elastic Sheet Reveal)",
+            "zoom_fade" to "Zoom Crossfade (Subtle Depth Zoom)"
+        )
+        drwStyles.forEachIndexed { idx, (key, title) ->
+            if (idx > 0) addDivider(drwCard)
+            addChoiceRow(drwCard, title, curDrw == key) {
+                FrostPrefs.setDrawersAnim(this, key)
+                renderCurrentPage()
+            }
+        }
+
+        addSectionLabel("CLIPBOARD & OTP PILL ANIMATION")
+        val pillCard = addGroupCard()
+        val curPill = FrostPrefs.getPillsAnim(this)
+        val pillStyles = listOf(
+            "off" to "Off (Instant)",
+            "spring_pop" to "Spring Pop (Liquid Capsule Bloom)",
+            "drop_in" to "Drop In (Smooth Glide From Top)",
+            "liquid_fade" to "Liquid Fade (Soft Scale Dissolve)"
+        )
+        pillStyles.forEachIndexed { idx, (key, title) ->
+            if (idx > 0) addDivider(pillCard)
+            addChoiceRow(pillCard, title, curPill == key) {
+                FrostPrefs.setPillsAnim(this, key)
+                renderCurrentPage()
+            }
         }
     }
 
@@ -878,7 +1011,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             this.text = text
             textSize = 12f
             letterSpacing = 0.08f
-            setTextColor(Color.parseColor("#7A7A84"))
+            setTextColor(Color.parseColor("#6F829B"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -922,7 +1055,7 @@ class SettingsDetailActivity : AppCompatActivity() {
 
     private fun addDivider(parent: LinearLayout) {
         val v = View(this).apply {
-            setBackgroundColor(Color.parseColor("#2C2C2E"))
+            setBackgroundColor(Color.parseColor("#1DFFFFFF"))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
         }
         parent.addView(v)

@@ -3,13 +3,17 @@
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <solid android:color="#0066CC" />
-            <corners android:radius="12dp" />
+            <corners android:radius="16dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#0A84FF" />
-            <corners android:radius="12dp" />
+            <gradient
+                android:angle="135"
+                android:endColor="#0A7BFF"
+                android:startColor="#29A3FF" />
+            <stroke android:width="0.8dp" android:color="#55FFFFFF" />
+            <corners android:radius="16dp" />
         </shape>
     </item>
 </selector>

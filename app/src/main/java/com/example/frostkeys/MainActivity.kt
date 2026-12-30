@@ -6,11 +6,12 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.ImageButton
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -19,11 +20,19 @@ import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvSetupStatus: TextView
+    private lateinit var tvHeroThemeChip: TextView
+    private lateinit var tvHeroCornersChip: TextView
+    private lateinit var miniKeyboardPreview: LinearLayout
+    private lateinit var previewRow1: LinearLayout
+    private lateinit var previewRow2: LinearLayout
+    private lateinit var previewRow3: LinearLayout
+
     private lateinit var valLanguages: TextView
     private lateinit var valLayoutInput: TextView
     private lateinit var valLayoutEditor: TextView
     private lateinit var valTypingWriting: TextView
     private lateinit var valAppearance: TextView
+    private lateinit var valAnimations: TextView
     private lateinit var valSoundVibration: TextView
     private lateinit var valVoiceInput: TextView
     private lateinit var valClipboard: TextView
@@ -49,11 +58,19 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         tvSetupStatus = findViewById(R.id.tvSetupStatus)
+        tvHeroThemeChip = findViewById(R.id.tvHeroThemeChip)
+        tvHeroCornersChip = findViewById(R.id.tvHeroCornersChip)
+        miniKeyboardPreview = findViewById(R.id.miniKeyboardPreview)
+        previewRow1 = findViewById(R.id.previewRow1)
+        previewRow2 = findViewById(R.id.previewRow2)
+        previewRow3 = findViewById(R.id.previewRow3)
+
         valLanguages = findViewById(R.id.valLanguages)
         valLayoutInput = findViewById(R.id.valLayoutInput)
         valLayoutEditor = findViewById(R.id.valLayoutEditor)
         valTypingWriting = findViewById(R.id.valTypingWriting)
         valAppearance = findViewById(R.id.valAppearance)
+        valAnimations = findViewById(R.id.valAnimations)
         valSoundVibration = findViewById(R.id.valSoundVibration)
         valVoiceInput = findViewById(R.id.valVoiceInput)
         valClipboard = findViewById(R.id.valClipboard)
@@ -65,8 +82,9 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnQuickSetup).setOnClickListener { showSetupDialog() }
         buildTestFieldChips()
+        applyTintedGlassBadges()
 
-        findViewById<ImageButton>(R.id.fabTestKeyboard).setOnClickListener {
+        findViewById<View>(R.id.fabTestKeyboard).setOnClickListener {
             if (testBoxCard.visibility == View.VISIBLE) {
                 testBoxCard.visibility = View.GONE
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
@@ -77,17 +95,120 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Quick Action Bento Tiles
+        bindRow(R.id.tileQuickTheme, SettingsDetailActivity.PAGE_APPEARANCE)
+        bindRow(R.id.tileQuickAnim, SettingsDetailActivity.PAGE_ANIMATIONS)
+        bindRow(R.id.tileQuickResize, SettingsDetailActivity.PAGE_LAYOUT_EDITOR)
+
+        // All Settings Rows
         bindRow(R.id.rowLanguages, SettingsDetailActivity.PAGE_LANGUAGES)
         bindRow(R.id.rowLayoutInput, SettingsDetailActivity.PAGE_LAYOUT_INPUT)
         bindRow(R.id.rowLayoutEditor, SettingsDetailActivity.PAGE_LAYOUT_EDITOR)
         bindRow(R.id.rowTypingWriting, SettingsDetailActivity.PAGE_TYPING)
         bindRow(R.id.rowAppearance, SettingsDetailActivity.PAGE_APPEARANCE)
+        bindRow(R.id.rowAnimations, SettingsDetailActivity.PAGE_ANIMATIONS)
         bindRow(R.id.rowSoundVibration, SettingsDetailActivity.PAGE_SOUND)
         bindRow(R.id.rowVoiceInput, SettingsDetailActivity.PAGE_VOICE)
         bindRow(R.id.rowClipboard, SettingsDetailActivity.PAGE_CLIPBOARD)
         bindRow(R.id.rowSnippets, SettingsDetailActivity.PAGE_SNIPPETS)
         bindRow(R.id.rowDictionaryPrivacy, SettingsDetailActivity.PAGE_PRIVACY)
         bindRow(R.id.rowBackupRestore, SettingsDetailActivity.PAGE_BACKUP)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshDashboardValues()
+        renderMiniKeyboardPreview()
+        FrostFontHelper.applyToHierarchy(window.decorView, this)
+    }
+
+    private fun applyTintedGlassBadges() {
+        val d = resources.displayMetrics.density
+        val specs = listOf(
+            R.id.badgeLanguages to "#0A84FF",
+            R.id.badgeLayoutInput to "#5E5CE6",
+            R.id.badgeLayoutEditor to "#32ADE6",
+            R.id.badgeTypingWriting to "#BF5AF2",
+            R.id.badgeAppearance to "#FF375F",
+            R.id.badgeAnimations to "#30D5C8",
+            R.id.badgeSoundVibration to "#FF9F0A",
+            R.id.badgeVoiceInput to "#FF453A",
+            R.id.badgeClipboard to "#0A84FF",
+            R.id.badgeSnippets to "#FFD60A",
+            R.id.badgePrivacy to "#30D158",
+            R.id.badgeBackup to "#64D2FF"
+        )
+        specs.forEach { (id, hex) ->
+            val v = findViewById<FrameLayout>(id) ?: return@forEach
+            val base = Color.parseColor(hex)
+            val fill = Color.argb(46, Color.red(base), Color.green(base), Color.blue(base))
+            val stroke = Color.argb(95, Color.red(base), Color.green(base), Color.blue(base))
+            v.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 11f * d
+                setColor(fill)
+                setStroke((0.8f * d).toInt().coerceAtLeast(1), stroke)
+            }
+        }
+    }
+
+    private fun renderMiniKeyboardPreview() {
+        val d = resources.displayMetrics.density
+        val effTheme = FrostPrefs.resolveEffectiveTheme(this)
+        val isLight = FrostPrefs.isLightTheme(this)
+        val topR = (FrostPrefs.getEffectiveKbCornerRadiusDp(this) * 0.58f).coerceAtLeast(4f) * d
+        val botR = (FrostPrefs.getEffectiveKbBottomCornerRadiusDp(this) * 0.58f).coerceAtLeast(4f) * d
+        val keyR = (FrostPrefs.getKeyRadiusDp(this) * 0.62f).coerceIn(2f, 8f) * d
+
+        val (deckColor, deckStroke, keyColor, keyFg) = when (effTheme) {
+            "Light" -> listOf(Color.parseColor("#DCE0E8"), Color.WHITE, Color.WHITE, Color.parseColor("#181A1F"))
+            "BlurGlassLight" -> listOf(Color.argb(170, 232, 239, 248), Color.argb(180, 255, 255, 255), Color.argb(210, 255, 255, 255), Color.parseColor("#181A1F"))
+            "BlurGlass" -> listOf(Color.argb(120, 20, 34, 54), Color.argb(90, 180, 224, 255), Color.argb(95, 165, 185, 210), Color.WHITE)
+            "Oled" -> listOf(Color.BLACK, Color.parseColor("#2A2C34"), Color.parseColor("#202126"), Color.WHITE)
+            "Frost" -> listOf(Color.parseColor("#142336"), Color.parseColor("#4778AA"), Color.parseColor("#243E5C"), Color.WHITE)
+            else -> listOf(Color.parseColor("#1C1C1E"), Color.parseColor("#444750"), Color.parseColor("#3B3B3D"), Color.WHITE)
+        }
+
+        miniKeyboardPreview.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(topR, topR, topR, topR, botR, botR, botR, botR)
+            setColor(deckColor)
+            setStroke((0.9f * d).toInt().coerceAtLeast(1), deckStroke)
+        }
+
+        fun fillMiniRow(container: LinearLayout, labels: List<Pair<String, Float>>) {
+            container.removeAllViews()
+            val m = (2f * d).toInt()
+            labels.forEach { (txt, w) ->
+                val isAccent = txt == "↵"
+                val tv = TextView(this).apply {
+                    text = txt
+                    textSize = 9.5f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (isAccent) Color.WHITE else keyFg)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = keyR
+                        setColor(if (isAccent) Color.parseColor("#0A84FF") else keyColor)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, w).apply {
+                        setMargins(m, 0, m, 0)
+                    }
+                }
+                container.addView(tv)
+            }
+        }
+
+        fillMiniRow(previewRow1, listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").map { it to 1f })
+        fillMiniRow(previewRow2, listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").map { it to 1f })
+        fillMiniRow(
+            previewRow3,
+            if (FrostPrefs.isEmojiKeyOnRow4Enabled(this)) {
+                listOf("123" to 1.3f, "☺" to 1.15f, "Frost Keys" to 4.9f, "↵" to 2.15f)
+            } else {
+                listOf("123" to 2.2f, "Frost Keys" to 5.2f, "↵" to 2.2f)
+            }
+        )
     }
 
     private fun buildTestFieldChips() {
@@ -98,11 +219,11 @@ class MainActivity : AppCompatActivity() {
             val chip = TextView(this).apply {
                 text = label
                 textSize = 12.5f
-                setTextColor(if (selected) Color.WHITE else Color.parseColor("#A4A6B2"))
+                setTextColor(if (selected) Color.WHITE else Color.parseColor("#9FB0C4"))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 14f * d
-                    setColor(if (selected) Color.parseColor("#0A84FF") else Color.parseColor("#23242A"))
+                    setColor(if (selected) Color.parseColor("#0A84FF") else Color.parseColor("#1D2636"))
                 }
                 setPadding((11 * d).toInt(), (5 * d).toInt(), (11 * d).toInt(), (5 * d).toInt())
                 layoutParams = LinearLayout.LayoutParams(
@@ -135,12 +256,6 @@ class MainActivity : AppCompatActivity() {
                 imm.showSoftInput(etLiveTest, InputMethodManager.SHOW_IMPLICIT)
             }, 60L)
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshDashboardValues()
-        FrostFontHelper.applyToHierarchy(window.decorView, this)
     }
 
     private fun bindRow(viewId: Int, pageKey: String) {
@@ -176,7 +291,13 @@ class MainActivity : AppCompatActivity() {
     private fun refreshDashboardValues() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         val isEnabled = imm.enabledInputMethodList.any { it.packageName == packageName }
-        tvSetupStatus.text = if (isEnabled) "Frost Keys enabled · Tap icon below to test" else "Not enabled yet · Tap Setup"
+        tvSetupStatus.text = if (isEnabled) "Active & Ready · Tap Test Keys below" else "Not enabled yet · Tap Setup"
+        tvSetupStatus.setTextColor(if (isEnabled) Color.parseColor("#6EE7B7") else Color.parseColor("#90A4BC"))
+
+        val topR = FrostPrefs.getEffectiveKbCornerRadiusDp(this)
+        val botR = FrostPrefs.getEffectiveKbBottomCornerRadiusDp(this)
+        tvHeroThemeChip.text = FrostPrefs.getThemeDisplayLabel(this)
+        tvHeroCornersChip.text = "Top ${topR}dp · Bottom ${botR}dp"
 
         val activeLangCount = FrostPrefs.getActiveLanguages(this).size
         valLanguages.text = "$activeLangCount active"
@@ -185,6 +306,7 @@ class MainActivity : AppCompatActivity() {
         valLayoutEditor.text = "${FrostPrefs.getKeyHeightDp(this)}dp"
         valTypingWriting.text = if (FrostPrefs.isOtpEnabled(this)) "OTP On" else "Standard"
         valAppearance.text = FrostPrefs.getThemeDisplayLabel(this)
+        valAnimations.text = FrostPrefs.getAnimationSummaryLabel(this)
         valSoundVibration.text = if (FrostPrefs.isSoundEnabled(this)) FrostPrefs.getSoundPackLabel(this) else "Muted"
         valVoiceInput.text = if (FrostPrefs.isVoiceMicVisible(this)) "On" else "Hidden"
         valClipboard.text = if (FrostPrefs.isClipPillEnabled(this)) "Pill On" else "Off"

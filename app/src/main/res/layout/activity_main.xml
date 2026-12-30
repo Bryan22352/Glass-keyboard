@@ -2,14 +2,16 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@drawable/bg_app_arctic_canvas">
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:fillViewport="true"
-        android:paddingBottom="96dp">
+        android:overScrollMode="ifContentScrolls"
+        android:paddingBottom="102dp"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -20,65 +22,251 @@
             android:paddingEnd="16dp"
             android:paddingBottom="24dp">
 
-            <!-- Brand Header -->
+            <!-- iOS 27 Liquid Glass Hero Showcase Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/bg_glass_hero_card"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="54dp"
+                        android:layout_height="54dp"
+                        android:layout_marginEnd="14dp"
+                        android:contentDescription="Frost Keys"
+                        android:src="@mipmap/ic_launcher_round" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Frost Keys"
+                                android:textColor="#FFFFFF"
+                                android:textSize="24sp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/bg_glass_pill_chip"
+                                android:paddingStart="8dp"
+                                android:paddingTop="2dp"
+                                android:paddingEnd="8dp"
+                                android:paddingBottom="2dp"
+                                android:text="iOS 27"
+                                android:textColor="#98DCFF"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvSetupStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Checking keyboard status..."
+                            android:textColor="#8FA4BC"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnQuickSetup"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_btn_frost"
+                        android:gravity="center"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="Setup"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <!-- Live Mini Keyboard Preview Pill inside Hero Card -->
+                <LinearLayout
+                    android:id="@+id/miniKeyboardPreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
+                    android:padding="10dp">
+
+                    <LinearLayout
+                        android:id="@+id/previewRow1"
+                        android:layout_width="match_parent"
+                        android:layout_height="22dp"
+                        android:layout_marginBottom="5dp"
+                        android:orientation="horizontal" />
+
+                    <LinearLayout
+                        android:id="@+id/previewRow2"
+                        android:layout_width="match_parent"
+                        android:layout_height="22dp"
+                        android:layout_marginBottom="5dp"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp" />
+
+                    <LinearLayout
+                        android:id="@+id/previewRow3"
+                        android:layout_width="match_parent"
+                        android:layout_height="22dp"
+                        android:orientation="horizontal" />
+                </LinearLayout>
+
+                <!-- Hero Meta Strip -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvHeroThemeChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_glass_pill_chip"
+                        android:paddingStart="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="4dp"
+                        android:text="Theme: Solid"
+                        android:textColor="#DCE8F5"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvHeroCornersChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_glass_pill_chip"
+                        android:paddingStart="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="4dp"
+                        android:text="Top 26dp · Bot 0dp"
+                        android:textColor="#9BB4CE"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 3-Column Bento Quick Action Glass Tiles -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp">
-
-                <ImageView
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:layout_marginEnd="12dp"
-                    android:contentDescription="Frost Keys"
-                    android:src="@mipmap/ic_launcher_round" />
+                android:orientation="horizontal">
 
                 <LinearLayout
+                    android:id="@+id/tileQuickTheme"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="76dp"
+                    android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:background="@drawable/bg_glass_bento_tile"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="8dp">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginBottom="5dp"
+                        android:contentDescription="Themes"
+                        android:src="@drawable/ic_set_appearance" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Frost Keys"
-                        android:textColor="#FFFFFF"
-                        android:textSize="24sp" />
-
-                    <TextView
-                        android:id="@+id/tvSetupStatus"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Tap below to enable &amp; switch"
-                        android:textColor="#7D8594"
-                        android:textSize="12.5sp" />
+                        android:text="Liquid Glass"
+                        android:textColor="#EEF4FB"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/btnQuickSetup"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_btn_frost"
+                <LinearLayout
+                    android:id="@+id/tileQuickAnim"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_glass_bento_tile"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:text="Setup"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp" />
+                    android:orientation="vertical"
+                    android:padding="8dp">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginBottom="5dp"
+                        android:contentDescription="Animations"
+                        android:src="@drawable/ic_set_animations" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Animations"
+                        android:textColor="#EEF4FB"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/tileQuickResize"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_glass_bento_tile"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="8dp">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginBottom="5dp"
+                        android:contentDescription="Shape"
+                        android:src="@drawable/ic_set_editor" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Shape &amp; Size"
+                        android:textColor="#EEF4FB"
+                        android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <!-- Inline Field-Adaptive Test Box (toggled by bottom-right keyboard FAB) -->
+            <!-- Inline Field-Adaptive Test Box (toggled by floating Test Keyboard capsule) -->
             <LinearLayout
                 android:id="@+id/testBoxCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="18dp"
                 android:background="@drawable/bg_settings_group"
                 android:orientation="vertical"
                 android:padding="14dp"
@@ -108,23 +296,33 @@
                     android:inputType="textMultiLine|textAutoCorrect"
                     android:padding="12dp"
                     android:textColor="#FFFFFF"
-                    android:textColorHint="#686A74"
+                    android:textColorHint="#7B8BA0"
                     android:textSize="15sp" />
             </LinearLayout>
 
-            <!-- GROUP 1: Languages, Layout & Input, Keyboard Layout Editor, Typing & Writing -->
+            <!-- SECTION: KEYBOARD & INPUT -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_marginBottom="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.09"
+                android:text="KEYBOARD &amp; INPUT"
+                android:textColor="#6F829B"
+                android:textSize="11.5sp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="18dp"
                 android:background="@drawable/bg_settings_group"
                 android:orientation="vertical">
 
-                <!-- Row: Languages -->
                 <LinearLayout
                     android:id="@+id/rowLanguages"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -134,13 +332,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeLanguages"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Languages"
                             android:src="@drawable/ic_set_globe" />
@@ -151,8 +350,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Languages"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valLanguages"
@@ -160,23 +359,22 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="1 active"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
 
-                <!-- Row: Layout & Input -->
                 <LinearLayout
                     android:id="@+id/rowLayoutInput"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -186,13 +384,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeLayoutInput"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Layout"
                             android:src="@drawable/ic_set_layout" />
@@ -203,8 +402,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Layout &amp; Input"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valLayoutInput"
@@ -212,23 +411,22 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="iOS"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
 
-                <!-- Row: Keyboard Layout Editor -->
                 <LinearLayout
                     android:id="@+id/rowLayoutEditor"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -238,13 +436,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeLayoutEditor"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Editor"
                             android:src="@drawable/ic_set_editor" />
@@ -255,32 +454,31 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Keyboard Layout Editor"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valLayoutEditor"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
-                        android:text="Custom"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:text="42dp"
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
 
-                <!-- Row: Typing & Writing -->
                 <LinearLayout
                     android:id="@+id/rowTypingWriting"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -290,13 +488,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeTypingWriting"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Typing"
                             android:src="@drawable/ic_set_typing" />
@@ -307,8 +506,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Typing &amp; Writing"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valTypingWriting"
@@ -320,37 +519,36 @@
                         android:textSize="13.5sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- SECTION: LOOK & FEEL -->
+            <!-- SECTION: LOOK & MOTION -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="14dp"
                 android:layout_marginBottom="8dp"
                 android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.08"
-                android:text="LOOK &amp; FEEL"
-                android:textColor="#7A7A84"
-                android:textSize="12sp" />
+                android:letterSpacing="0.09"
+                android:text="LOOK &amp; MOTION"
+                android:textColor="#6F829B"
+                android:textSize="11.5sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="18dp"
                 android:background="@drawable/bg_settings_group"
                 android:orientation="vertical">
 
-                <!-- Row: Appearance -->
                 <LinearLayout
                     android:id="@+id/rowAppearance"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -360,13 +558,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeAppearance"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Appearance"
                             android:src="@drawable/ic_set_appearance" />
@@ -376,9 +575,9 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Appearance"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:text="Appearance &amp; Glass"
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valAppearance"
@@ -386,23 +585,23 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="Solid Matte"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
 
-                <!-- Row: Sound & Vibration -->
+                <!-- NEW: Dedicated Animations & Motion Page! -->
                 <LinearLayout
-                    android:id="@+id/rowSoundVibration"
+                    android:id="@+id/rowAnimations"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -412,13 +611,66 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeAnimations"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Animations"
+                            android:src="@drawable/ic_set_animations" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Animations &amp; Motion"
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
+
+                    <TextView
+                        android:id="@+id/valAnimations"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:text="iOS 27 Fluid"
+                        android:textColor="#5AC8FA"
+                        android:textSize="14sp" />
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="Open"
+                        android:src="@drawable/ic_chevron_right" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
+
+                <LinearLayout
+                    android:id="@+id/rowSoundVibration"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:background="@drawable/bg_ios_row_selector"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="14dp">
+
+                    <FrameLayout
+                        android:id="@+id/badgeSoundVibration"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="14dp"
+                        android:background="@drawable/bg_icon_badge">
+                        <ImageView
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Sound"
                             android:src="@drawable/ic_set_sound" />
@@ -428,9 +680,9 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Sound &amp; Vibration"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:text="Sound &amp; Haptics"
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valSoundVibration"
@@ -438,12 +690,12 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="iOS Crisp"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
@@ -453,26 +705,25 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="14dp"
                 android:layout_marginBottom="8dp"
                 android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.08"
+                android:letterSpacing="0.09"
                 android:text="TOOLS"
-                android:textColor="#7A7A84"
-                android:textSize="12sp" />
+                android:textColor="#6F829B"
+                android:textSize="11.5sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="18dp"
                 android:background="@drawable/bg_settings_group"
                 android:orientation="vertical">
 
-                <!-- Row: Voice Input -->
                 <LinearLayout
                     android:id="@+id/rowVoiceInput"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -482,13 +733,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeVoiceInput"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Voice"
                             android:src="@drawable/ic_set_voice" />
@@ -499,8 +751,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Voice Input"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valVoiceInput"
@@ -508,23 +760,22 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="On"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
 
-                <!-- Row: Clipboard -->
                 <LinearLayout
                     android:id="@+id/rowClipboard"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -534,13 +785,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeClipboard"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Clipboard"
                             android:src="@drawable/ic_set_clipboard" />
@@ -551,8 +803,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Clipboard"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valClipboard"
@@ -560,23 +812,22 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="Pill On"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
 
-                <!-- Row: Snippets -->
                 <LinearLayout
                     android:id="@+id/rowSnippets"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -586,13 +837,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeSnippets"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Snippets"
                             android:src="@drawable/ic_set_snippets" />
@@ -603,8 +855,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Snippets"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valSnippets"
@@ -612,28 +864,28 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="3 saved"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- SECTION: DATA & APP -->
+            <!-- SECTION: DATA & PRIVACY -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="14dp"
                 android:layout_marginBottom="8dp"
                 android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.08"
-                android:text="DATA &amp; APP"
-                android:textColor="#7A7A84"
-                android:textSize="12sp" />
+                android:letterSpacing="0.09"
+                android:text="DATA &amp; PRIVACY"
+                android:textColor="#6F829B"
+                android:textSize="11.5sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -641,11 +893,10 @@
                 android:background="@drawable/bg_settings_group"
                 android:orientation="vertical">
 
-                <!-- Row: Dictionary & Privacy -->
                 <LinearLayout
                     android:id="@+id/rowDictionaryPrivacy"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -655,13 +906,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgePrivacy"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Privacy"
                             android:src="@drawable/ic_set_privacy" />
@@ -672,8 +924,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Dictionary &amp; Privacy"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <TextView
                         android:id="@+id/valDictionaryPrivacy"
@@ -681,23 +933,22 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="Offline"
-                        android:textColor="#8A8A94"
-                        android:textSize="14.5sp" />
+                        android:textColor="#7F92AA"
+                        android:textSize="14sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
+                <View android:layout_width="match_parent" android:layout_height="0.6dp" android:layout_marginStart="66dp" android:background="#1AFFFFFF" />
 
-                <!-- Row: Backup & Restore -->
                 <LinearLayout
                     android:id="@+id/rowBackupRestore"
                     android:layout_width="match_parent"
-                    android:layout_height="62dp"
+                    android:layout_height="60dp"
                     android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
@@ -707,13 +958,14 @@
                     android:paddingEnd="14dp">
 
                     <FrameLayout
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                        android:id="@+id/badgeBackup"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:layout_marginEnd="14dp"
                         android:background="@drawable/bg_icon_badge">
                         <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
                             android:layout_gravity="center"
                             android:contentDescription="Backup"
                             android:src="@drawable/ic_set_backup" />
@@ -724,12 +976,12 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Backup &amp; Restore"
-                        android:textColor="#F2F2F7"
-                        android:textSize="16sp" />
+                        android:textColor="#F4F7FB"
+                        android:textSize="15.5sp" />
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:contentDescription="Open"
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
@@ -737,16 +989,36 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Floating Keyboard Test Button (bottom-right, just like the reference UI) -->
-    <ImageButton
+    <!-- Floating iOS 27 Liquid Glass Test Keyboard Pill -->
+    <LinearLayout
         android:id="@+id/fabTestKeyboard"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_width="wrap_content"
+        android:layout_height="52dp"
         android:layout_gravity="bottom|end"
-        android:layout_margin="20dp"
+        android:layout_marginEnd="18dp"
+        android:layout_marginBottom="20dp"
         android:background="@drawable/bg_fab_keyboard"
-        android:contentDescription="Test Frost Keys"
-        android:elevation="8dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_fab_keyboard" />
+        android:clickable="true"
+        android:elevation="10dp"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="20dp">
+
+        <ImageView
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="Test Keyboard"
+            android:src="@drawable/ic_fab_keyboard" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="Test Keys"
+            android:textColor="#FFFFFF"
+            android:textSize="14.5sp" />
+    </LinearLayout>
 </FrameLayout>

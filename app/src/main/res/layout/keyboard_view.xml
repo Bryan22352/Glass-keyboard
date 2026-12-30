@@ -78,7 +78,7 @@
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <FrameLayout
+        <com.example.frostkeys.RoundedClipFrameLayout
             android:id="@+id/wallpaperClipContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -96,7 +96,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="#66000000" />
-        </FrameLayout>
+        </com.example.frostkeys.RoundedClipFrameLayout>
 
         <LinearLayout
             android:id="@+id/keyboardRoot"
