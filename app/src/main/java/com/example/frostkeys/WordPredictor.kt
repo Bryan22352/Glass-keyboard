@@ -101,12 +101,8 @@ class WordPredictor(private val context: Context) {
         "what whatever when where whether which while white who whole whom whose why wide wife will " +
         "win wind window wish with within without woman wonder word work worker world worry would " +
         "write writer wrong yard yeah year yes yet young your yourself bro dude bhai yaar awesome " +
-        "congrats birthday party frost keys star cupertino material expressive"
+        "congrats birthday party frost keys star cupertino"
     ).split(" ").distinct()
-
-    // Pre-indexed by first lowercase letter for O(1) bucket lookup (~15x faster than full scan)
-    private val dictByFirstChar: Map<Char, List<Pair<String, String>>> =
-        baseDictionary.map { it to it.lowercase() }.groupBy { it.second[0] }
 
     private val nextWordMap: Map<String, List<String>> = mapOf(
         "i" to listOf("am", "have", "think"),
@@ -142,42 +138,18 @@ class WordPredictor(private val context: Context) {
         "hello" to listOf("there", "everyone", "how")
     )
 
-    // In-memory snapshots so typing NEVER hits SharedPreferences or JSON parsing on every keystroke!
-    @Volatile private var cachedPredictionsEnabled: Boolean = true
-    @Volatile private var cachedSnippets: Map<String, String> = emptyMap()
-    @Volatile private var cachedLearnedWords: List<Pair<String, String>> = emptyList()
-
-    init {
-        refreshCache()
-    }
-
-    fun refreshCache() {
-        cachedPredictionsEnabled = FrostPrefs.isPredictionsEnabled(context)
-        cachedSnippets = FrostPrefs.getSnippets(context)
-        cachedLearnedWords = FrostPrefs.getLearnedWords(context)
-            .map { it to it.lowercase() }
-            .sortedBy { it.first.length }
-    }
-
     fun learn(word: String) {
         FrostPrefs.learnWord(context, word)
-        val clean = word.trim()
-        if (clean.length in 2..24 && clean.all { it.isLetter() || it == '\'' }) {
-            val lower = clean.lowercase()
-            if (cachedLearnedWords.none { it.second == lower }) {
-                cachedLearnedWords = (cachedLearnedWords + (clean to lower)).sortedBy { it.first.length }
-            }
-        }
     }
 
     fun findExactSnippet(word: String): String? {
         if (word.isBlank()) return null
-        val snips = cachedSnippets
-        return snips[word.lowercase()] ?: snips[word]
+        val snippets = FrostPrefs.getSnippets(context)
+        return snippets[word.lowercase()] ?: snippets[word]
     }
 
     fun getSuggestionResult(textBeforeCursor: String): SuggestionResult {
-        if (!cachedPredictionsEnabled) {
+        if (!FrostPrefs.isPredictionsEnabled(context)) {
             return SuggestionResult(listOf("", "", ""), false, "")
         }
         if (textBeforeCursor.isBlank()) {
@@ -198,58 +170,47 @@ class WordPredictor(private val context: Context) {
         if (currentPrefix.isEmpty()) return SuggestionResult(defaultStart, false, "")
 
         val lowerPrefix = currentPrefix.lowercase()
-        val firstChar = lowerPrefix[0]
         val isCapitalized = currentPrefix[0].isUpperCase()
         val isAllCaps = currentPrefix.length > 1 && currentPrefix.all { !it.isLetter() || it.isUpperCase() }
 
-        val predictions = LinkedHashSet<String>(4)
+        val predictions = LinkedHashSet<String>()
 
-        // 1. Snippets (cached map lookup)
-        val snips = cachedSnippets
-        snips[lowerPrefix]?.let { predictions.add(it) }
-        if (predictions.size < 2) {
-            for ((k, v) in snips) {
-                val lk = k.lowercase()
-                if (lk.startsWith(lowerPrefix) && lk != lowerPrefix) {
-                    predictions.add(v)
-                    break
+        // Snippets first
+        val snippets = FrostPrefs.getSnippets(context)
+        snippets[lowerPrefix]?.let { predictions.add(it) }
+        snippets.entries.asSequence()
+            .filter { it.key.lowercase().startsWith(lowerPrefix) && it.key.lowercase() != lowerPrefix }
+            .take(1)
+            .forEach { predictions.add(it.value) }
+
+        // Learned words
+        FrostPrefs.getLearnedWords(context).asSequence()
+            .filter { it.lowercase().startsWith(lowerPrefix) && it.lowercase() != lowerPrefix }
+            .sortedBy { it.length }
+            .take(2)
+            .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
+
+        // Dictionary prefix matches (excluding exact prefix duplicate so slot 1 shows quoted typed word, slots 2 & 3 show real completions!)
+        baseDictionary.asSequence()
+            .filter { it.lowercase().startsWith(lowerPrefix) && it.lowercase() != lowerPrefix }
+            .take(5)
+            .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
+
+        // Single-char typo fallback
+        if (predictions.size < 2 && lowerPrefix.length >= 2) {
+            baseDictionary.asSequence()
+                .filter {
+                    val lw = it.lowercase()
+                    lw != lowerPrefix &&
+                        lw.length in (lowerPrefix.length - 1)..(lowerPrefix.length + 2) &&
+                        lw.startsWith(lowerPrefix[0]) &&
+                        editDistance(lw, lowerPrefix) <= 1
                 }
-            }
+                .take(3)
+                .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
         }
 
-        // 2. Learned words (cached list)
-        if (predictions.size < 2) {
-            for ((orig, low) in cachedLearnedWords) {
-                if (low.startsWith(lowerPrefix) && low != lowerPrefix) {
-                    predictions.add(formatCase(orig, isCapitalized, isAllCaps))
-                    if (predictions.size >= 2) break
-                }
-            }
-        }
-
-        // 3. Bucketed dictionary prefix matches (only scans ~25 words starting with firstChar!)
-        val bucket = dictByFirstChar[firstChar]
-        if (bucket != null && predictions.size < 2) {
-            for ((orig, low) in bucket) {
-                if (low.startsWith(lowerPrefix) && low != lowerPrefix) {
-                    predictions.add(formatCase(orig, isCapitalized, isAllCaps))
-                    if (predictions.size >= 2) break
-                }
-            }
-        }
-
-        // 4. Fast single-char typo fallback inside same bucket
-        if (bucket != null && predictions.size < 2 && lowerPrefix.length >= 2) {
-            val minLen = lowerPrefix.length - 1
-            val maxLen = lowerPrefix.length + 2
-            for ((orig, low) in bucket) {
-                if (low != lowerPrefix && low.length in minLen..maxLen && editDistance(low, lowerPrefix) <= 1) {
-                    predictions.add(formatCase(orig, isCapitalized, isAllCaps))
-                    if (predictions.size >= 2) break
-                }
-            }
-        }
-
+        // Slot 1 is curly-quoted typed word (just like video_1.mp4: “hehe”, “h”), Slots 2 & 3 are top predictions
         val predList = predictions.toList()
         val slot1 = "\u201C$currentPrefix\u201D"
         val slot2 = predList.getOrElse(0) { "" }

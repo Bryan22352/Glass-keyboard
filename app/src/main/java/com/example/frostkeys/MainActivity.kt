@@ -19,8 +19,6 @@ import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvSetupStatus: TextView
-    private lateinit var btnQuickSetup: TextView
-    private lateinit var fabTestKeyboard: ImageButton
     private lateinit var valLanguages: TextView
     private lateinit var valLayoutInput: TextView
     private lateinit var valLayoutEditor: TextView
@@ -51,8 +49,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         tvSetupStatus = findViewById(R.id.tvSetupStatus)
-        btnQuickSetup = findViewById(R.id.btnQuickSetup)
-        fabTestKeyboard = findViewById(R.id.fabTestKeyboard)
         valLanguages = findViewById(R.id.valLanguages)
         valLayoutInput = findViewById(R.id.valLayoutInput)
         valLayoutEditor = findViewById(R.id.valLayoutEditor)
@@ -67,10 +63,10 @@ class MainActivity : AppCompatActivity() {
         testFieldChips = findViewById(R.id.testFieldChips)
         etLiveTest = findViewById(R.id.etLiveTest)
 
-        btnQuickSetup.setOnClickListener { showSetupDialog() }
+        findViewById<View>(R.id.btnQuickSetup).setOnClickListener { showSetupDialog() }
         buildTestFieldChips()
 
-        fabTestKeyboard.setOnClickListener {
+        findViewById<ImageButton>(R.id.fabTestKeyboard).setOnClickListener {
             if (testBoxCard.visibility == View.VISIBLE) {
                 testBoxCard.visibility = View.GONE
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
@@ -94,59 +90,21 @@ class MainActivity : AppCompatActivity() {
         bindRow(R.id.rowBackupRestore, SettingsDetailActivity.PAGE_BACKUP)
     }
 
-    override fun onResume() {
-        super.onResume()
-        applyExpressiveAppStyle()
-        refreshDashboardValues()
-        FrostFontHelper.applyToHierarchy(window.decorView, this)
-    }
-
-    private fun applyExpressiveAppStyle() {
-        val d = resources.displayMetrics.density
-        val m3On = FrostPrefs.isM3ExpressiveEnabled(this) && FrostPrefs.isDynamicColorAppEnabled(this)
-        if (m3On) {
-            val accentContainer = MaterialExpressiveHelper.getAccentContainerDark(this)
-            val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
-
-            btnQuickSetup.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 17f * d
-                setColor(accentContainer)
-                setStroke((1f * d).toInt().coerceAtLeast(1), accentSoft)
-            }
-            btnQuickSetup.setTextColor(accentSoft)
-
-            fabTestKeyboard.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(accentContainer)
-                setStroke((1.2f * d).toInt().coerceAtLeast(1), accentSoft)
-            }
-        } else {
-            btnQuickSetup.setBackgroundResource(R.drawable.bg_btn_frost)
-            btnQuickSetup.setTextColor(Color.parseColor("#D4EEFF"))
-            fabTestKeyboard.setBackgroundResource(R.drawable.bg_fab_keyboard)
-        }
-        buildTestFieldChips()
-    }
-
     private fun buildTestFieldChips() {
         testFieldChips.removeAllViews()
         val d = resources.displayMetrics.density
-        val accent = MaterialExpressiveHelper.getAccentColor(this)
-        val tf = FrostFontHelper.getMedium(this)
         testModes.forEachIndexed { idx, (label, _, _) ->
             val selected = idx == selectedTestMode
             val chip = TextView(this).apply {
                 text = label
                 textSize = 12.5f
-                typeface = tf
                 setTextColor(if (selected) Color.WHITE else Color.parseColor("#A4A6B2"))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 16f * d
-                    setColor(if (selected) accent else Color.parseColor("#23242A"))
+                    cornerRadius = 14f * d
+                    setColor(if (selected) Color.parseColor("#0A84FF") else Color.parseColor("#23242A"))
                 }
-                setPadding((12 * d).toInt(), (5 * d).toInt(), (12 * d).toInt(), (5 * d).toInt())
+                setPadding((11 * d).toInt(), (5 * d).toInt(), (11 * d).toInt(), (5 * d).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -177,6 +135,11 @@ class MainActivity : AppCompatActivity() {
                 imm.showSoftInput(etLiveTest, InputMethodManager.SHOW_IMPLICIT)
             }, 60L)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshDashboardValues()
     }
 
     private fun bindRow(viewId: Int, pageKey: String) {

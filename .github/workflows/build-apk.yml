@@ -26,27 +26,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Bundle iOS-Style Font (Inter) & iOS Color Emoji Font
+      - name: Bundle iOS Color Emoji Font (CBDT/CBLC)
         run: |
           mkdir -p app/src/main/assets/fonts
-
-          # 1) Bundle crisp iOS-style neo-grotesque font (Regular / Medium / Bold)
-          TMP_FONT_DIR=$(mktemp -d)
-          INTER_URL=$(curl -fsSL https://api.github.com/repos/rsms/inter/releases/latest \
-            | grep -o '"browser_download_url": *"[^"]*Inter-[0-9][^"]*\.zip"' \
-            | head -n 1 | cut -d'"' -f4)
-          if [ -n "$INTER_URL" ] && curl -fSL --retry 2 --max-time 60 -o "$TMP_FONT_DIR/inter.zip" "$INTER_URL"; then
-            unzip -q -o "$TMP_FONT_DIR/inter.zip" -d "$TMP_FONT_DIR/out" || true
-            REG=$(find "$TMP_FONT_DIR/out" -iname "Inter-Regular.ttf" | head -n 1)
-            MED=$(find "$TMP_FONT_DIR/out" -iname "Inter-Medium.ttf" | head -n 1)
-            BLD=$(find "$TMP_FONT_DIR/out" -iname "Inter-Bold.ttf" | head -n 1)
-            [ -n "$REG" ] && cp "$REG" app/src/main/assets/fonts/ios_regular.ttf
-            [ -n "$MED" ] && cp "$MED" app/src/main/assets/fonts/ios_medium.ttf
-            [ -n "$BLD" ] && cp "$BLD" app/src/main/assets/fonts/ios_bold.ttf
-          fi
-          rm -rf "$TMP_FONT_DIR"
-
-          # 2) Bundle Android-compatible iOS Color Emoji Font (CBDT/CBLC)
           curl -fSL --retry 2 --max-time 90 \
             -o app/src/main/assets/fonts/AppleColorEmoji.ttf \
             https://github.com/samuelngs/apple-emoji-linux/releases/latest/download/AppleColorEmoji.ttf \

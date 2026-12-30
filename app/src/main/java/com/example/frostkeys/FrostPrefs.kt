@@ -46,16 +46,6 @@ object FrostPrefs {
     private const val KEY_LAST_BLUR_STATUS = "last_blur_status"
     private const val KEY_IOS_EMOJI_ENABLED = "ios_emoji_enabled"
     private const val KEY_CUSTOM_EMOJI_FONT = "custom_emoji_font_path"
-    private const val KEY_FONT_STYLE = "ui_font_style" // ios, system, custom
-    private const val KEY_CUSTOM_UI_FONT = "custom_ui_font_path"
-    private const val KEY_BOLD_TEXT = "bold_text_enabled"
-
-    // Material 3 Expressive (Optional Master Toggle — OFF by default so iOS is default!)
-    private const val KEY_M3_MASTER = "m3_expressive_master"
-    private const val KEY_EXPRESSIVE_SPRING = "expressive_spring_keys"
-    private const val KEY_EXPRESSIVE_PILL_KEYS = "expressive_pill_modifiers"
-    private const val KEY_EXPRESSIVE_SUG_CHIPS = "expressive_sug_chips"
-    private const val KEY_DYNAMIC_COLOR_APP = "dynamic_color_app"
 
     // Sound & Vibration
     private const val KEY_SOUND_ENABLED = "sound_enabled"
@@ -278,11 +268,7 @@ object FrostPrefs {
             val nightFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             return if (nightFlags == Configuration.UI_MODE_NIGHT_YES) "Solid" else "Light"
         }
-        return when (raw) {
-            "ExpressiveDark" -> "Solid"
-            "ExpressiveLight" -> "Light"
-            else -> raw
-        }
+        return raw
     }
 
     fun isLightTheme(context: Context): Boolean {
@@ -295,50 +281,15 @@ object FrostPrefs {
         return eff == "BlurGlass" || eff == "BlurGlassLight"
     }
 
-    fun getThemeDisplayLabel(context: Context): String {
-        val base = when (getThemeMode(context)) {
-            "Light" -> "iOS Light"
-            "Auto" -> "Auto"
-            "BlurGlass" -> "Blur Dark"
-            "BlurGlassLight" -> "Blur Light"
-            "Oled" -> "OLED Black"
-            "Frost" -> "Frost Ice"
-            else -> "iOS Dark"
-        }
-        return if (isM3ExpressiveEnabled(context)) "$base · M3" else base
+    fun getThemeDisplayLabel(context: Context): String = when (getThemeMode(context)) {
+        "Light" -> "Light Mode"
+        "Auto" -> "Auto (System)"
+        "BlurGlass" -> "Blur Glass Dark"
+        "BlurGlassLight" -> "Blur Glass Light"
+        "Oled" -> "OLED Black"
+        "Frost" -> "Frost Ice"
+        else -> "Solid Matte"
     }
-
-    // --- Font & Bold Text ---
-    fun getFontStyle(context: Context): String = prefs(context).getString(KEY_FONT_STYLE, "ios") ?: "ios"
-    fun setFontStyle(context: Context, style: String) {
-        prefs(context).edit().putString(KEY_FONT_STYLE, style).apply()
-        FrostFontHelper.invalidateCache()
-    }
-
-    fun getCustomUiFontPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_UI_FONT, "") ?: ""
-    fun setCustomUiFontPath(context: Context, path: String) {
-        prefs(context).edit().putString(KEY_CUSTOM_UI_FONT, path).apply()
-        FrostFontHelper.invalidateCache()
-    }
-
-    fun isBoldTextEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_BOLD_TEXT, false)
-    fun setBoldTextEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_BOLD_TEXT, v).apply()
-
-    // --- Material 3 Expressive (Master Toggle OFF by default — pure iOS by default!) ---
-    fun isM3ExpressiveEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_M3_MASTER, false)
-    fun setM3ExpressiveEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_M3_MASTER, v).apply()
-
-    fun isExpressiveSpringEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_EXPRESSIVE_SPRING, true)
-    fun setExpressiveSpringEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_EXPRESSIVE_SPRING, v).apply()
-
-    fun isExpressivePillKeysEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_EXPRESSIVE_PILL_KEYS, true)
-    fun setExpressivePillKeysEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_EXPRESSIVE_PILL_KEYS, v).apply()
-
-    fun isExpressiveSugChipsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_EXPRESSIVE_SUG_CHIPS, true)
-    fun setExpressiveSugChipsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_EXPRESSIVE_SUG_CHIPS, v).apply()
-
-    fun isDynamicColorAppEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DYNAMIC_COLOR_APP, true)
-    fun setDynamicColorAppEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_DYNAMIC_COLOR_APP, v).apply()
 
     fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 120).coerceIn(20, 200)
     fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(20, 200)).apply()
@@ -510,7 +461,7 @@ object FrostPrefs {
         val root = JSONObject()
         val data = JSONObject()
         all.forEach { (k, v) ->
-            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH && k != KEY_CUSTOM_EMOJI_FONT && k != KEY_CUSTOM_UI_FONT) {
+            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH && k != KEY_CUSTOM_EMOJI_FONT) {
                 val entry = JSONObject()
                 when (v) {
                     is Boolean -> { entry.put("t", "b"); entry.put("v", v) }
@@ -522,7 +473,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 12)
+        root.put("version", 10)
         root.put("data", data)
         return root.toString(2)
     }

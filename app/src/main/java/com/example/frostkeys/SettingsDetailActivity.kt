@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Bundle
@@ -66,24 +65,6 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    private val importUiFontLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            val uri = res.data?.data ?: return@registerForActivityResult
-            try {
-                val dest = File(filesDir, "custom_ui_font.ttf")
-                contentResolver.openInputStream(uri)?.use { input ->
-                    dest.outputStream().use { output -> input.copyTo(output) }
-                }
-                FrostPrefs.setCustomUiFontPath(this, dest.absolutePath)
-                FrostPrefs.setFontStyle(this, "custom")
-                Toast.makeText(this, "Custom font applied to app & keyboard!", Toast.LENGTH_SHORT).show()
-                renderCurrentPage()
-            } catch (_: Exception) {
-                Toast.makeText(this, "Could not import font file", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     private val importEmojiFontLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
             val uri = res.data?.data ?: return@registerForActivityResult
@@ -123,7 +104,6 @@ class SettingsDetailActivity : AppCompatActivity() {
             try {
                 val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
                 if (FrostPrefs.importBackupJson(this, json)) {
-                    FrostFontHelper.invalidateCache()
                     Toast.makeText(this, "Backup restored!", Toast.LENGTH_SHORT).show()
                     renderCurrentPage()
                 } else {
@@ -171,7 +151,6 @@ class SettingsDetailActivity : AppCompatActivity() {
             PAGE_PRIVACY -> buildPrivacyPage()
             PAGE_BACKUP -> buildBackupPage()
         }
-        FrostFontHelper.applyToHierarchy(window.decorView, this)
     }
 
     // --- 1. LANGUAGES ---
@@ -208,7 +187,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         addHintText("Tip: When 2 or more languages are enabled, long-press the Spacebar to switch instantly.")
     }
 
-    // --- 2. LAYOUT & INPUT ---
+    // --- 2. LAYOUT & INPUT (Includes optional Cupertino Video Layout — NOT default!) ---
     private fun buildLayoutInputPage() {
         tvDetailTitle.text = "Layout & Input"
         addSectionLabel("KEYBOARD LAYOUT STYLE")
@@ -227,6 +206,7 @@ class SettingsDetailActivity : AppCompatActivity() {
                 renderCurrentPage()
             }
         }
+        addHintText("Cupertino switches to pill-rounded keys, centered 'English (US)' spacebar, large rounded popups, outlined emoji icon, and the 10-key symbol row shown in the video.")
 
         addSectionLabel("INPUT OPTIONS")
         val optCard = addGroupCard()
@@ -251,7 +231,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 3. KEYBOARD LAYOUT EDITOR ---
+    // --- 3. KEYBOARD LAYOUT EDITOR (RESIZE EVERYTHING) ---
     private fun buildLayoutEditorPage() {
         tvDetailTitle.text = "Keyboard Layout Editor"
         addSectionLabel("RESIZE EVERYTHING")
@@ -292,7 +272,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 4. TYPING & WRITING + OTP ---
+    // --- 4. TYPING & WRITING + OTP AUTO-DETECT ---
     private fun buildTypingPage() {
         tvDetailTitle.text = "Typing & Writing"
         addSectionLabel("OTP AUTO-DETECT PILL")
@@ -336,98 +316,27 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 5. APPEARANCE (iOS DEFAULT + OPTIONAL MATERIAL 3 TOGGLE + iOS FONT + BOLD TEXT + iOS EMOJIS) ---
+    // --- 5. APPEARANCE (LIGHT MODE, AUTO, DARK, BLUR GLASS + iOS EMOJI FONT) ---
     private fun buildAppearancePage() {
         tvDetailTitle.text = "Appearance"
-
-        addSectionLabel("STYLE MODE (iOS DEFAULT)")
-        val m3MasterCard = addGroupCard()
-        val m3On = FrostPrefs.isM3ExpressiveEnabled(this)
-        addSwitchRow(m3MasterCard, "Material 3 Expressive (Optional)", m3On) { enabled ->
-            FrostPrefs.setM3ExpressiveEnabled(this, enabled)
-            renderCurrentPage()
-        }
-        if (m3On) {
-            addDivider(m3MasterCard)
-            addSwitchRow(m3MasterCard, "Dynamic Wallpaper Colors", FrostPrefs.isDynamicColorAppEnabled(this)) {
-                FrostPrefs.setDynamicColorAppEnabled(this, it)
-                renderCurrentPage()
-            }
-            addDivider(m3MasterCard)
-            addSwitchRow(m3MasterCard, "Expressive Spring Key Physics", FrostPrefs.isExpressiveSpringEnabled(this)) {
-                FrostPrefs.setExpressiveSpringEnabled(this, it)
-            }
-            addDivider(m3MasterCard)
-            addSwitchRow(m3MasterCard, "Expressive Pill Modifiers", FrostPrefs.isExpressivePillKeysEnabled(this)) {
-                FrostPrefs.setExpressivePillKeysEnabled(this, it)
-            }
-            addDivider(m3MasterCard)
-            addSwitchRow(m3MasterCard, "Floating Suggestion Chips", FrostPrefs.isExpressiveSugChipsEnabled(this)) {
-                FrostPrefs.setExpressiveSugChipsEnabled(this, it)
-            }
-        }
-        addHintText(
-            if (m3On) "Material 3 Expressive is ON. Turn it off anytime to return instantly to classic iOS."
-            else "Pure iOS style is active by default. Flip Material 3 Expressive on anytime for dynamic wallpaper colors, pill keys, floating chips & spring bounce."
-        )
-
         addSectionLabel("KEYBOARD THEME")
         val themeCard = addGroupCard()
-        val cur = FrostPrefs.resolveEffectiveTheme(this)
+        val cur = FrostPrefs.getThemeMode(this)
         val themes = listOf(
-            "Solid" to "iOS Dark Matte (Default)",
-            "Light" to "iOS Light Mode (Outlined Emoji)",
+            "Solid" to "Solid Matte Dark (Default)",
+            "Light" to "Light Mode (iOS Light · White Keys)",
             "Auto" to "Auto (Follow System Dark / Light)",
             "BlurGlass" to "Blur Glass Dark (One UI 8 Blur)",
             "BlurGlassLight" to "Blur Glass Light (One UI 8 Light Blur)",
             "Oled" to "OLED Pure Black",
             "Frost" to "Frost Ice Blue"
         )
-        val savedRaw = FrostPrefs.getThemeMode(this)
         themes.forEachIndexed { idx, (key, title) ->
             if (idx > 0) addDivider(themeCard)
-            addChoiceRow(themeCard, title, savedRaw == key || (savedRaw !in themes.map { it.first } && cur == key)) {
+            addChoiceRow(themeCard, title, cur == key) {
                 FrostPrefs.setThemeMode(this, key)
                 renderCurrentPage()
             }
-        }
-
-        addSectionLabel("FONT & TYPOGRAPHY")
-        val fontCard = addGroupCard()
-        val curFont = FrostPrefs.getFontStyle(this)
-        val hasCustomUiFont = FrostPrefs.getCustomUiFontPath(this).let { it.isNotBlank() && File(it).exists() }
-        val bundledIosLabel = if (FrostFontHelper.hasBundledIosFont(this)) {
-            "iOS Font (Bundled Inter / SF Style ✓)"
-        } else {
-            "iOS Style (Clean Sans)"
-        }
-        val fonts = listOf(
-            "ios" to bundledIosLabel,
-            "system" to "Android System Font",
-            "custom" to if (hasCustomUiFont) "Custom Imported Font ✓" else "Custom Font (Import .ttf below)"
-        )
-        fonts.forEachIndexed { idx, (key, title) ->
-            if (idx > 0) addDivider(fontCard)
-            addChoiceRow(fontCard, title, curFont == key) {
-                if (key == "custom" && !hasCustomUiFont) {
-                    Toast.makeText(this, "Tap 'Import Custom Font (.ttf / .otf)' below first", Toast.LENGTH_SHORT).show()
-                } else {
-                    FrostPrefs.setFontStyle(this, key)
-                    renderCurrentPage()
-                }
-            }
-        }
-        addDivider(fontCard)
-        addSwitchRow(fontCard, "Bold Text (App & Keyboard)", FrostPrefs.isBoldTextEnabled(this)) {
-            FrostPrefs.setBoldTextEnabled(this, it)
-            renderCurrentPage()
-        }
-        addActionButton("Import Custom Font (.ttf / .otf)", isFrost = true) {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "*/*"
-            }
-            importUiFontLauncher.launch(intent)
         }
 
         addSectionLabel("iOS EMOJIS")
@@ -707,7 +616,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     private fun buildBackupPage() {
         tvDetailTitle.text = "Backup & Restore"
         addSectionLabel("LOCAL JSON BACKUP")
-        addHintText("Export all your Frost Keys sizes, theme, font, expressive settings, snippets, clipboard history, and learned dictionary into a single portable .json file.")
+        addHintText("Export all your Frost Keys sizes, theme, snippets, clipboard history, and learned dictionary into a single portable .json file.")
 
         addActionButton("Export Settings Backup (.json)", isFrost = true) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -729,7 +638,6 @@ class SettingsDetailActivity : AppCompatActivity() {
         addSectionLabel("RESET")
         addActionButton("Factory Reset All Settings", isDanger = true) {
             FrostPrefs.factoryReset(this)
-            FrostFontHelper.invalidateCache()
             Toast.makeText(this, "All settings reset to factory defaults", Toast.LENGTH_SHORT).show()
             renderCurrentPage()
         }
@@ -811,7 +719,6 @@ class SettingsDetailActivity : AppCompatActivity() {
     }
 
     private fun addChoiceRow(parent: LinearLayout, label: String, selected: Boolean, onClick: () -> Unit) {
-        val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -823,13 +730,13 @@ class SettingsDetailActivity : AppCompatActivity() {
         val tv = TextView(this).apply {
             text = label
             textSize = 15.5f
-            setTextColor(if (selected) accentSoft else Color.parseColor("#E8E8EE"))
+            setTextColor(if (selected) Color.parseColor("#8ED6FF") else Color.parseColor("#E8E8EE"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val check = TextView(this).apply {
             text = if (selected) "✓" else ""
             textSize = 17f
-            setTextColor(accentSoft)
+            setTextColor(Color.parseColor("#6EC6FF"))
         }
         row.addView(tv)
         row.addView(check)
@@ -837,7 +744,6 @@ class SettingsDetailActivity : AppCompatActivity() {
     }
 
     private fun addInfoRow(parent: LinearLayout, label: String, value: String) {
-        val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, dp(10))
@@ -850,7 +756,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         val t2 = TextView(this).apply {
             text = value
             textSize = 14.5f
-            setTextColor(accentSoft)
+            setTextColor(Color.parseColor("#8ED6FF"))
         }
         row.addView(t1)
         row.addView(t2)
@@ -894,9 +800,6 @@ class SettingsDetailActivity : AppCompatActivity() {
     }
 
     private fun addActionButton(text: String, isFrost: Boolean = false, isDanger: Boolean = false, onClick: () -> Unit) {
-        val d = resources.displayMetrics.density
-        val accentContainer = MaterialExpressiveHelper.getAccentContainerDark(this)
-        val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
         val btn = Button(this).apply {
             this.text = text
             isAllCaps = false
@@ -904,20 +807,17 @@ class SettingsDetailActivity : AppCompatActivity() {
             setTextColor(
                 when {
                     isDanger -> Color.parseColor("#FFD6DA")
-                    isFrost -> accentSoft
+                    isFrost -> Color.parseColor("#D8F0FF")
                     else -> Color.WHITE
                 }
             )
-            if (isFrost) {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 16f * d
-                    setColor(accentContainer)
-                    setStroke((1f * d).toInt().coerceAtLeast(1), accentSoft)
+            setBackgroundResource(
+                when {
+                    isDanger -> R.drawable.bg_btn_danger
+                    isFrost -> R.drawable.bg_btn_frost
+                    else -> R.drawable.bg_btn_dark
                 }
-            } else {
-                setBackgroundResource(if (isDanger) R.drawable.bg_btn_danger else R.drawable.bg_btn_dark)
-            }
+            )
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(46)
