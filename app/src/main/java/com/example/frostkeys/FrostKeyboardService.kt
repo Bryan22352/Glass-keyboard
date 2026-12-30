@@ -85,6 +85,7 @@ class FrostKeyboardService : InputMethodService() {
         val spaceCursorSwipe: Boolean = true,
         val smartFieldAdapt: Boolean = true,
         val accessoryToolbarEnabled: Boolean = false,
+        val emojiKeyOnRow4: Boolean = true,
         val autoCap: Boolean = true,
         val snippetsAutoExpand: Boolean = true,
         val autoHideSugBar: Boolean = true,
@@ -99,8 +100,8 @@ class FrostKeyboardService : InputMethodService() {
         val keyFontSp: Float = 21f,
         val sugHeightDp: Int = 38,
         val kbCornerRadiusDp: Int = 20,
-        val darkKeyTint: Boolean = true,
-        val keyTintOpacity: Int = 78,
+        val darkKeyTint: Boolean = false,
+        val keyTintOpacity: Int = 75,
         val keyBorderRim: Boolean = true,
         val wallpaperActive: Boolean = false
     )
@@ -285,6 +286,7 @@ class FrostKeyboardService : InputMethodService() {
     private lateinit var btnShiftContainer: FrameLayout
     private lateinit var btnBackspace: ImageButton
     private lateinit var btnSymbols: TextView
+    private lateinit var btnEmojiKey: ImageButton
     private lateinit var btnComma: TextView
     private lateinit var btnSpace: FrameLayout
     private lateinit var txtSpaceLang: TextView
@@ -506,6 +508,7 @@ class FrostKeyboardService : InputMethodService() {
         btnShiftContainer = rootView.findViewById(R.id.btnShiftContainer)
         btnBackspace = rootView.findViewById(R.id.btnBackspace)
         btnSymbols = rootView.findViewById(R.id.btnSymbols)
+        btnEmojiKey = rootView.findViewById(R.id.btnEmojiKey)
         btnComma = rootView.findViewById(R.id.btnComma)
         btnSpace = rootView.findViewById(R.id.btnSpace)
         txtSpaceLang = rootView.findViewById(R.id.txtSpaceLang)
@@ -644,6 +647,7 @@ class FrostKeyboardService : InputMethodService() {
             spaceCursorSwipe = FrostPrefs.isSpaceCursorSwipe(this),
             smartFieldAdapt = FrostPrefs.isSmartFieldAdaptEnabled(this),
             accessoryToolbarEnabled = FrostPrefs.isAccessoryToolbarEnabled(this),
+            emojiKeyOnRow4 = FrostPrefs.isEmojiKeyOnRow4Enabled(this),
             autoCap = FrostPrefs.isAutoCapEnabled(this),
             snippetsAutoExpand = FrostPrefs.isSnippetsAutoExpand(this),
             autoHideSugBar = FrostPrefs.isAutoHideSugBarEnabled(this),
@@ -1576,6 +1580,7 @@ class FrostKeyboardService : InputMethodService() {
             FrostPrefs.getFontStyle(this),
             FrostPrefs.getCustomUiFontPath(this),
             hot.accessoryToolbarEnabled,
+            hot.emojiKeyOnRow4,
             FrostPrefs.isShowNumberRow(this),
             FrostPrefs.isShowCommaPeriod(this),
             FrostPrefs.isVoiceMicVisible(this),
@@ -1643,17 +1648,23 @@ class FrostKeyboardService : InputMethodService() {
         val divColor = if (isLight) Color.parseColor("#C7CBD4") else Color.parseColor("#33FFFFFF")
         val spaceHintColor = if (isLight) Color.parseColor("#9A9FA8") else Color.parseColor("#9A9AA0")
 
+        val activeLangCount = FrostPrefs.getActiveLanguages(this).size
         val spaceLp = txtSpaceLang.layoutParams as FrameLayout.LayoutParams
         if (isCupertino) {
+            txtSpaceLang.visibility = View.VISIBLE
             txtSpaceLang.text = FrostPrefs.getCurrentLanguageFullName(this)
             txtSpaceLang.textSize = 13.5f
             spaceLp.gravity = Gravity.CENTER
             txtSpaceLang.setPadding(0, 0, 0, 0)
-        } else {
+        } else if (activeLangCount > 1) {
+            txtSpaceLang.visibility = View.VISIBLE
             txtSpaceLang.text = FrostPrefs.getCurrentLanguage(this)
             txtSpaceLang.textSize = 9.5f
             spaceLp.gravity = Gravity.BOTTOM or Gravity.END
             txtSpaceLang.setPadding(0, 0, (8 * d).toInt(), (3 * d).toInt())
+        } else {
+            // Spotless Spacebar matching Pic 2 when using single language
+            txtSpaceLang.visibility = View.GONE
         }
         txtSpaceLang.layoutParams = spaceLp
         txtSpaceLang.typeface = cachedUiRegularTf
@@ -1676,8 +1687,11 @@ class FrostKeyboardService : InputMethodService() {
         otpPillCode.typeface = cachedUiMediumTf
         otpPillCode.setTextColor(if (isLight) Color.parseColor("#0D261C") else Color.WHITE)
 
-        // Pure-outline emoji icon on Light Mode & Cupertino
-        btnEmoji.setImageResource(if (isLight || isCupertino) R.drawable.ic_emoji_outlined else R.drawable.ic_emoji)
+        // Row 4 Emoji keycap (default ON like Pic 2) puts Globe on bottom-left utility bar!
+        val emojiIconRes = if (isLight || isCupertino) R.drawable.ic_emoji_outlined else R.drawable.ic_emoji
+        btnEmojiKey.visibility = if (hot.emojiKeyOnRow4) View.VISIBLE else View.GONE
+        btnEmojiKey.setImageResource(emojiIconRes)
+        btnEmoji.setImageResource(if (hot.emojiKeyOnRow4) R.drawable.ic_globe_utility else emojiIconRes)
         btnMic.visibility = if (FrostPrefs.isVoiceMicVisible(this)) View.VISIBLE else View.GONE
         btnEmojiMic.visibility = if (FrostPrefs.isVoiceMicVisible(this)) View.VISIBLE else View.GONE
 
@@ -1685,6 +1699,7 @@ class FrostKeyboardService : InputMethodService() {
         val mutedIconTint = if (hot.wallpaperActive || !isLight) Color.parseColor("#EAEAEF") else Color.parseColor("#3B3E46")
         imgShift.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
         btnBackspace.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
+        btnEmojiKey.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
         btnEmoji.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
         btnMic.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
         btnEmojiBackspace.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
@@ -1738,20 +1753,40 @@ class FrostKeyboardService : InputMethodService() {
         val isUrlRight = fieldProfile == FieldProfile.URL
         val isProSinglePeriod = showRightPeriod && !showLeftComma
 
+        val hasRow4Emoji = hot.emojiKeyOnRow4
+        (btnSymbols.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = when {
+                hasRow4Emoji && showBothFlanking -> 1.18f
+                hasRow4Emoji -> 1.24f
+                isProSinglePeriod -> 1.65f
+                showBothFlanking -> 2.1f
+                else -> 2.45f
+            }
+            btnSymbols.layoutParams = lp
+        }
+        (btnEmojiKey.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = if (showBothFlanking) 1.10f else 1.24f
+            btnEmojiKey.layoutParams = lp
+        }
         (btnComma.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = 1.0f
+            lp.weight = if (hasRow4Emoji) 0.92f else 1.0f
             btnComma.layoutParams = lp
         }
         (btnPeriod.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.weight = when {
-                isUrlRight -> 1.35f
-                isProSinglePeriod -> 0.88f
+                isUrlRight -> 1.28f
+                isProSinglePeriod -> 0.90f
+                hasRow4Emoji -> 0.92f
                 else -> 1.0f
             }
             btnPeriod.layoutParams = lp
         }
         (btnSpace.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.weight = when {
+                hasRow4Emoji && isProSinglePeriod -> 4.22f
+                hasRow4Emoji && !showBothFlanking -> 5.00f
+                hasRow4Emoji && isUrlRight -> 3.22f
+                hasRow4Emoji -> 3.58f
                 isProSinglePeriod -> 5.25f
                 !showBothFlanking -> 4.95f
                 isUrlRight -> 3.30f
@@ -1759,16 +1794,11 @@ class FrostKeyboardService : InputMethodService() {
             }
             btnSpace.layoutParams = lp
         }
-        (btnSymbols.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = when {
-                isProSinglePeriod -> 1.65f
-                showBothFlanking -> 2.1f
-                else -> 2.45f
-            }
-            btnSymbols.layoutParams = lp
-        }
         (btnReturnContainer.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.weight = when {
+                hasRow4Emoji && showBothFlanking -> 2.10f
+                hasRow4Emoji && isProSinglePeriod -> 2.40f
+                hasRow4Emoji -> 2.52f
                 isProSinglePeriod -> 1.52f
                 showBothFlanking -> 2.1f
                 else -> 2.45f
@@ -1838,8 +1868,9 @@ class FrostKeyboardService : InputMethodService() {
         btnShiftContainer.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
         btnBackspace.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
         btnSymbols.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
+        btnEmojiKey.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
         btnComma.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
-        btnSpace.background = obtainKeyDrawable(radiusPx, isAction = false, theme = theme, insetH = 0)
+        btnSpace.background = obtainKeyDrawable(radiusPx, isAction = (theme == "BlurGlass" && !hot.darkKeyTint), theme = theme, insetH = 0)
         btnPeriod.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
 
         updateActionKeyVisuals()
@@ -1931,35 +1962,63 @@ class FrostKeyboardService : InputMethodService() {
                 }
             }
             "BlurGlass", "Wallpaper" -> {
-                // Sleek smoked dark-tinted glass keys (works over both subtle Blur Glass Dark & Custom Wallpaper!)
                 val alphaFactor = hot.keyTintOpacity / 100f
-                val faceTopA = ((if (isAction) 152 else 178) * alphaFactor).toInt().coerceIn(48, 240)
-                val faceBotA = ((if (isAction) 138 else 164) * alphaFactor).toInt().coerceIn(44, 236)
-                val shadow = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = radiusPx + 0.4f * d
-                    setColor(Color.argb(85, 0, 0, 0))
-                }
-                val faceTop = if (hot.darkKeyTint) {
-                    if (isAction) Color.argb(faceTopA, 20, 22, 28) else Color.argb(faceTopA, 32, 34, 41)
-                } else {
-                    if (isAction) Color.argb(faceTopA, 78, 81, 90) else Color.argb(faceTopA, 96, 100, 110)
-                }
-                val faceBot = if (hot.darkKeyTint) {
-                    if (isAction) Color.argb(faceBotA, 14, 16, 21) else Color.argb(faceBotA, 23, 25, 31)
-                } else {
-                    if (isAction) Color.argb(faceBotA, 64, 67, 76) else Color.argb(faceBotA, 82, 86, 96)
-                }
-                val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = radiusPx
-                    if (hot.keyBorderRim) {
-                        setStroke((0.7f * d).toInt().coerceAtLeast(1), Color.argb(46, 255, 255, 255))
+                if (hot.darkKeyTint) {
+                    // Optional smoked dark-tinted glass keys
+                    val faceTopA = ((if (isAction) 148 else 172) * alphaFactor).toInt().coerceIn(48, 236)
+                    val faceBotA = ((if (isAction) 134 else 158) * alphaFactor).toInt().coerceIn(44, 232)
+                    val shadow = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = radiusPx + 0.4f * d
+                        setColor(Color.argb(78, 0, 0, 0))
                     }
-                }
-                LayerDrawable(arrayOf(shadow, face)).apply {
-                    setLayerInset(0, 0, (1.1f * d).toInt(), 0, 0)
-                    setLayerInset(1, 0, 0, 0, (1.0f * d).toInt())
+                    val face = GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(
+                            Color.argb(faceTopA, if (isAction) 20 else 32, if (isAction) 22 else 34, if (isAction) 28 else 41),
+                            Color.argb(faceBotA, if (isAction) 14 else 23, if (isAction) 16 else 25, if (isAction) 21 else 31)
+                        )
+                    ).apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = radiusPx
+                        if (hot.keyBorderRim) {
+                            setStroke((0.7f * d).toInt().coerceAtLeast(1), Color.argb(40, 255, 255, 255))
+                        }
+                    }
+                    LayerDrawable(arrayOf(shadow, face)).apply {
+                        setLayerInset(0, 0, (1.1f * d).toInt(), 0, 0)
+                        setLayerInset(1, 0, 0, 0, (1.0f * d).toInt())
+                    }
+                } else {
+                    // Exact Pic 2 Liquid Frosted Glass Keys:
+                    // Lighter translucent frosted silver-grey glass floating over the deeper smoked blurred deck,
+                    // allowing the blurred wallpaper glow to shine smoothly through every keycap!
+                    val baseAlpha = if (isAction) 68f else 88f
+                    val faceTopA = (baseAlpha * alphaFactor).toInt().coerceIn(24, 175)
+                    val faceBotA = ((baseAlpha - 10f) * alphaFactor).toInt().coerceIn(20, 165)
+
+                    val shadow = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = radiusPx + 0.35f * d
+                        setColor(Color.argb(54, 0, 0, 0))
+                    }
+                    val face = GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(
+                            Color.argb(faceTopA, 166, 172, 182),
+                            Color.argb(faceBotA, 142, 148, 158)
+                        )
+                    ).apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = radiusPx
+                        if (hot.keyBorderRim) {
+                            setStroke((0.65f * d).toInt().coerceAtLeast(1), Color.argb(38, 255, 255, 255))
+                        }
+                    }
+                    LayerDrawable(arrayOf(shadow, face)).apply {
+                        setLayerInset(0, 0, (1.0f * d).toInt(), 0, 0)
+                        setLayerInset(1, 0, 0, 0, (0.95f * d).toInt())
+                    }
                 }
             }
             "Oled" -> {
@@ -1984,20 +2043,20 @@ class FrostKeyboardService : InputMethodService() {
                 }
             }
             else -> {
-                // Exact 1000015794_3.jpg iOS Matte Charcoal keycaps (uniform clean #464648 tone across letters & modifiers)
+                // Exact Pic 2 Deep Matte Obsidian-Charcoal keycaps (#3B3B3D -> #38383A over #1C1C1E deck)
                 val shadow = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = radiusPx + 0.3f * d
-                    setColor(Color.parseColor("#151517"))
+                    setColor(Color.parseColor("#111113"))
                 }
-                val rimTop = if (isAction) Color.parseColor("#505053") else Color.parseColor("#525255")
-                val rimBot = if (isAction) Color.parseColor("#424244") else Color.parseColor("#434345")
+                val rimTop = if (isAction) Color.parseColor("#444447") else Color.parseColor("#464649")
+                val rimBot = if (isAction) Color.parseColor("#353538") else Color.parseColor("#373739")
                 val rim = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(rimTop, rimBot)).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = radiusPx
                 }
-                val faceTop = if (isAction) Color.parseColor("#474749") else Color.parseColor("#48484A")
-                val faceBot = if (isAction) Color.parseColor("#434345") else Color.parseColor("#444446")
+                val faceTop = if (isAction) Color.parseColor("#3B3B3D") else Color.parseColor("#3D3D3F")
+                val faceBot = if (isAction) Color.parseColor("#38383A") else Color.parseColor("#39393B")
                 val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = (radiusPx - 0.2f * d).coerceAtLeast(1f)
@@ -2012,10 +2071,10 @@ class FrostKeyboardService : InputMethodService() {
 
         val pressedColor = when (theme) {
             "Light", "BlurGlassLight" -> Color.parseColor("#CFD4DE")
-            "BlurGlass", "Wallpaper" -> Color.argb(165, 115, 120, 132)
+            "BlurGlass", "Wallpaper" -> if (hot.darkKeyTint) Color.argb(165, 115, 120, 132) else Color.argb(128, 210, 216, 226)
             "Frost" -> Color.parseColor("#426C99")
             "Oled" -> Color.parseColor("#3A3A42")
-            else -> Color.parseColor("#646468")
+            else -> Color.parseColor("#545458")
         }
         val pressedBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -2161,9 +2220,9 @@ class FrostKeyboardService : InputMethodService() {
                 SamsungBlurHelper.clearAllBlur(win, rootView)
                 rootView.background = buildSolidDeckDrawable(
                     topCornerPx = topCornerPx,
-                    topColor = Color.parseColor("#212123"),
-                    bottomColor = Color.parseColor("#29292B"),
-                    rimColor = Color.parseColor("#3C3C40")
+                    topColor = Color.parseColor("#1C1C1E"),
+                    bottomColor = Color.parseColor("#1E1E20"),
+                    rimColor = Color.parseColor("#484B52")
                 )
                 FrostPrefs.setLastBlurStatus(this, "Solid Matte Mode")
             }
@@ -2612,10 +2671,54 @@ class FrostKeyboardService : InputMethodService() {
             }
         }
 
+        btnEmojiKey.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    flushActiveKeyForRollover()
+                    v.isPressed = true
+                    performFeedback(v, KeySoundType.MODIFIER)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    toggleEmojiDrawer(!isEmojiOpen)
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    true
+                }
+                else -> false
+            }
+        }
+
         btnEmoji.setOnClickListener {
             flushActiveKeyForRollover()
             performFeedback(it, KeySoundType.MODIFIER)
-            toggleEmojiDrawer(!isEmojiOpen)
+            if (hot.emojiKeyOnRow4) {
+                // Bottom-left Globe button (like Pic 2): cycle languages if 2+ active, otherwise open keyboard picker!
+                if (FrostPrefs.getActiveLanguages(this).size > 1) {
+                    FrostPrefs.cycleLanguage(this)
+                    buildKeyRows()
+                    applySizingAndAppearance(force = false)
+                } else {
+                    val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                    imm.showInputMethodPicker()
+                }
+            } else {
+                toggleEmojiDrawer(!isEmojiOpen)
+            }
+        }
+
+        btnEmoji.setOnLongClickListener {
+            if (hot.emojiKeyOnRow4) {
+                performFeedback(it, KeySoundType.MODIFIER)
+                val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showInputMethodPicker()
+                true
+            } else {
+                false
+            }
         }
 
         btnMic.setOnClickListener {
@@ -2804,7 +2907,7 @@ class FrostKeyboardService : InputMethodService() {
                 SamsungBlurHelper.clearViewBlur(floatingAccessoryBar)
                 floatingAccessoryBar.background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(Color.parseColor("#242427"), Color.parseColor("#1E1E21"))
+                    intArrayOf(Color.parseColor("#1E1E21"), Color.parseColor("#19191C"))
                 ).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = cornerPx

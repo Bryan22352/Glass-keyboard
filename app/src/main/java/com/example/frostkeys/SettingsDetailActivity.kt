@@ -274,6 +274,10 @@ class SettingsDetailActivity : AppCompatActivity() {
 
         addSectionLabel("INPUT OPTIONS")
         val optCard = addGroupCard()
+        addSwitchRow(optCard, "Emoji Key Next to 123 (Globe on Bottom Bar)", FrostPrefs.isEmojiKeyOnRow4Enabled(this)) {
+            FrostPrefs.setEmojiKeyOnRow4Enabled(this, it)
+        }
+        addDivider(optCard)
         addSwitchRow(optCard, "Floating Accessory Toolbar (✓  ⌄  ⌃)", FrostPrefs.isAccessoryToolbarEnabled(this)) {
             FrostPrefs.setAccessoryToolbarEnabled(this, it)
         }
@@ -513,11 +517,11 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
         }
         addDivider(shapeCard)
-        addSwitchRow(shapeCard, "Dark Smoked Key Tint (Glass & Wallpaper)", FrostPrefs.isDarkKeyTintEnabled(this)) {
+        addSwitchRow(shapeCard, "Dark Smoked Keys (Off = Frosted Glass Keys)", FrostPrefs.isDarkKeyTintEnabled(this)) {
             FrostPrefs.setDarkKeyTintEnabled(this, it)
         }
         addDivider(shapeCard)
-        addSliderRow(shapeCard, "Key Tint Opacity", FrostPrefs.getKeyTintOpacity(this), 25, 100, "%") {
+        addSliderRow(shapeCard, "Key Glass Opacity", FrostPrefs.getKeyTintOpacity(this), 25, 100, "%") {
             FrostPrefs.setKeyTintOpacity(this, it)
         }
         addDivider(shapeCard)
@@ -567,15 +571,15 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
         }
 
-        addSectionLabel("BLUR GLASS CONTROLS (SUBTLE)")
+        addSectionLabel("BLUR GLASS CONTROLS")
         val blurCard = addGroupCard()
         addInfoRow(blurCard, "Blur Engine Status", FrostPrefs.getLastBlurStatus(this))
         addDivider(blurCard)
-        addSliderRow(blurCard, "Blur Strength (Subtle Default: 36)", FrostPrefs.getBlurRadius(this), 8, 140, "") {
+        addSliderRow(blurCard, "Blur Smoothness (Default: 80)", FrostPrefs.getBlurRadius(this), 12, 160, "") {
             FrostPrefs.setBlurRadius(this, it)
         }
         addDivider(blurCard)
-        addSliderRow(blurCard, "Glass Tint Opacity", FrostPrefs.getTintPercent(this), 10, 85, "%") {
+        addSliderRow(blurCard, "Deck Smoke Tint (Default: 34%)", FrostPrefs.getTintPercent(this), 5, 80, "%") {
             FrostPrefs.setTintPercent(this, it)
         }
     }

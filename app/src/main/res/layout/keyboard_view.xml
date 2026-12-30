@@ -449,14 +449,26 @@
                 android:id="@+id/btnSymbols"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="2.45"
+                android:layout_marginEnd="5.5dp"
+                android:layout_weight="1.24"
                 android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="123"
                 android:textColor="#FFFFFF"
                 android:textSize="15.5sp" />
+
+            <!-- Dedicated Row 4 Emoji Keycap (matches Pic 2 right next to 123!) -->
+            <ImageButton
+                android:id="@+id/btnEmojiKey"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="5.5dp"
+                android:layout_weight="1.24"
+                android:contentDescription="Emoji"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_emoji" />
 
             <TextView
                 android:id="@+id/btnComma"
@@ -543,25 +555,25 @@
         <RelativeLayout
             android:id="@+id/bottomUtilityBar"
             android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp">
+            android:layout_height="40dp"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp">
 
             <ImageButton
                 android:id="@+id/btnEmoji"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true"
                 android:background="@android:color/transparent"
-                android:contentDescription="Emoji"
+                android:contentDescription="Language / Emoji"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_emoji" />
+                android:src="@drawable/ic_globe_utility" />
 
             <ImageButton
                 android:id="@+id/btnMic"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:background="@android:color/transparent"

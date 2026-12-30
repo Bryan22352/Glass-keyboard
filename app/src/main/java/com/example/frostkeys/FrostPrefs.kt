@@ -20,6 +20,7 @@ object FrostPrefs {
     private const val KEY_SPACE_CURSOR = "space_cursor_swipe"
     private const val KEY_SMART_FIELD_ADAPT = "smart_field_adapt"
     private const val KEY_ACCESSORY_TOOLBAR = "accessory_toolbar_enabled"
+    private const val KEY_EMOJI_ON_ROW4 = "emoji_key_on_row4"
 
     // Layout Editor (Resize Everything)
     private const val KEY_HEIGHT_DP = "key_height_dp"
@@ -220,6 +221,9 @@ object FrostPrefs {
     fun isAccessoryToolbarEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ACCESSORY_TOOLBAR, false)
     fun setAccessoryToolbarEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_ACCESSORY_TOOLBAR, v).apply()
 
+    fun isEmojiKeyOnRow4Enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_EMOJI_ON_ROW4, true)
+    fun setEmojiKeyOnRow4Enabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_EMOJI_ON_ROW4, v).apply()
+
     // --- Layout Editor (Resize Everything) ---
     fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 42).coerceIn(32, 58)
     fun setKeyHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_HEIGHT_DP, dp.coerceIn(32, 58)).apply()
@@ -239,13 +243,13 @@ object FrostPrefs {
     fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 38).coerceIn(28, 48)
     fun setSugHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_SUG_HEIGHT_DP, dp.coerceIn(28, 48)).apply()
 
-    fun getBottomHeightDp(context: Context): Int = prefs(context).getInt(KEY_BOTTOM_HEIGHT_DP, 36).coerceIn(24, 54)
+    fun getBottomHeightDp(context: Context): Int = prefs(context).getInt(KEY_BOTTOM_HEIGHT_DP, 40).coerceIn(24, 54)
     fun setBottomHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_BOTTOM_HEIGHT_DP, dp.coerceIn(24, 54)).apply()
 
     fun isKbRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_ROUNDED_ENABLED, true)
     fun setKbRoundedEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KB_ROUNDED_ENABLED, v).apply()
 
-    fun getKbCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_CORNER_RADIUS_DP, 20).coerceIn(0, 36)
+    fun getKbCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_CORNER_RADIUS_DP, 26).coerceIn(0, 36)
     fun setKbCornerRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_KB_CORNER_RADIUS_DP, dp.coerceIn(0, 36)).apply()
 
     fun getEffectiveKbCornerRadiusDp(context: Context): Int =
@@ -259,9 +263,9 @@ object FrostPrefs {
             .putInt(KEY_ROW_GAP_V_DP, 9)
             .putInt(KEY_FONT_SP, 21)
             .putInt(KEY_SUG_HEIGHT_DP, 38)
-            .putInt(KEY_BOTTOM_HEIGHT_DP, 36)
+            .putInt(KEY_BOTTOM_HEIGHT_DP, 40)
             .putBoolean(KEY_KB_ROUNDED_ENABLED, true)
-            .putInt(KEY_KB_CORNER_RADIUS_DP, 20)
+            .putInt(KEY_KB_CORNER_RADIUS_DP, 26)
             .apply()
     }
 
@@ -352,21 +356,21 @@ object FrostPrefs {
         else -> "Solid Matte"
     }
 
-    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 36).coerceIn(8, 140)
-    fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(8, 140)).apply()
+    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 80).coerceIn(12, 160)
+    fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(12, 160)).apply()
 
-    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 36).coerceIn(10, 85)
-    fun setTintPercent(context: Context, p: Int) = prefs(context).edit().putInt(KEY_TINT_PERCENT, p.coerceIn(10, 85)).apply()
+    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 34).coerceIn(5, 80)
+    fun setTintPercent(context: Context, p: Int) = prefs(context).edit().putInt(KEY_TINT_PERCENT, p.coerceIn(5, 80)).apply()
 
     fun getLastBlurStatus(context: Context): String =
         prefs(context).getString(KEY_LAST_BLUR_STATUS, "Solid Matte Mode") ?: ""
     fun setLastBlurStatus(context: Context, s: String) = prefs(context).edit().putString(KEY_LAST_BLUR_STATUS, s).apply()
 
     // --- Key Tint & Custom Wallpaper ---
-    fun isDarkKeyTintEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DARK_KEY_TINT, true)
+    fun isDarkKeyTintEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DARK_KEY_TINT, false)
     fun setDarkKeyTintEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_DARK_KEY_TINT, v).apply()
 
-    fun getKeyTintOpacity(context: Context): Int = prefs(context).getInt(KEY_KEY_TINT_OPACITY, 78).coerceIn(25, 100)
+    fun getKeyTintOpacity(context: Context): Int = prefs(context).getInt(KEY_KEY_TINT_OPACITY, 75).coerceIn(25, 100)
     fun setKeyTintOpacity(context: Context, pct: Int) = prefs(context).edit().putInt(KEY_KEY_TINT_OPACITY, pct.coerceIn(25, 100)).apply()
 
     fun isKeyBorderRimEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KEY_BORDER_RIM, true)
@@ -590,7 +594,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 17)
+        root.put("version", 19)
         root.put("data", data)
         return root.toString(2)
     }
