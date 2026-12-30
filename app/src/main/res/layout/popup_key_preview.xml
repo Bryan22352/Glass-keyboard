@@ -9,4 +9,4 @@
     android:gravity="center"
     android:includeFontPadding="false"
     android:textColor="#FFFFFF"
-    android:textSize="28sp" />
+    android:textSize="27sp" />

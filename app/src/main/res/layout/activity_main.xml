@@ -9,12 +9,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="18dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:text="Glass Keyboard"
             android:textColor="#FFFFFF"
             android:textSize="28sp"
@@ -24,16 +24,16 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="20dp"
-            android:text="Solid matte dark iOS-style keyboard with seamless navigation bar, popups, live predictions, and emoji drawer."
+            android:layout_marginBottom="18dp"
+            android:text="iOS-style keyboard with swipeable clipboard pill, iOS click audio, Taptic vibration, full resizing, and One UI 8 glass blur."
             android:textColor="#9A9AA2"
-            android:textSize="14sp" />
+            android:textSize="13.5sp" />
 
         <!-- Setup Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            android:layout_marginBottom="14dp"
             android:background="@drawable/bg_card_dark"
             android:orientation="vertical"
             android:padding="16dp">
@@ -50,7 +50,7 @@
             <Button
                 android:id="@+id/btnEnableKeyboard"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="46dp"
                 android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_button_primary"
                 android:text="1. Enable Glass Keyboard"
@@ -60,18 +60,85 @@
             <Button
                 android:id="@+id/btnSelectKeyboard"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="46dp"
                 android:background="@drawable/bg_button_primary"
                 android:text="2. Switch to Glass Keyboard"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF" />
         </LinearLayout>
 
-        <!-- Preferences Card -->
+        <!-- Transparency & Samsung One UI 8 Glass Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/bg_card_dark"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Transparency &amp; One UI 8 Glass"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <Switch
+                android:id="@+id/swTransparency"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:checked="false"
+                android:text="Enable Glass Transparency &amp; Blur"
+                android:textColor="#E2E2E8" />
+
+            <TextView
+                android:id="@+id/tvBlurStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="Mode: Solid Matte (Off)"
+                android:textColor="#7FA8FF"
+                android:textSize="12.5sp" />
+
+            <TextView
+                android:id="@+id/tvBlurLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Blur Strength: 120"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekBlur"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginBottom="8dp"
+                android:max="180"
+                android:progress="120" />
+
+            <TextView
+                android:id="@+id/tvTintLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Glass Dark Tint: 55%"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekTint"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:max="92"
+                android:progress="55" />
+        </LinearLayout>
+
+        <!-- Resize Everything Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
             android:background="@drawable/bg_card_dark"
             android:orientation="vertical"
             android:padding="16dp">
@@ -80,39 +147,211 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:text="Typing Preferences"
+                android:text="Resize Everything"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvKeyHeight"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Key Height: 42dp"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekKeyHeight"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="6dp"
+                android:max="26"
+                android:progress="10" />
+
+            <TextView
+                android:id="@+id/tvKeyRadius"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Key Corner Roundness: 7dp"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekKeyRadius"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="6dp"
+                android:max="12"
+                android:progress="5" />
+
+            <TextView
+                android:id="@+id/tvKeyGapH"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Key Width / Side Gap: 3dp"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekKeyGapH"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="6dp"
+                android:max="10"
+                android:progress="4" />
+
+            <TextView
+                android:id="@+id/tvRowGapV"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Row Vertical Gap: 9dp"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekRowGapV"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="6dp"
+                android:max="10"
+                android:progress="5" />
+
+            <TextView
+                android:id="@+id/tvKeyFontSize"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Key Letter Size: 21sp"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekKeyFontSize"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="6dp"
+                android:max="12"
+                android:progress="6" />
+
+            <TextView
+                android:id="@+id/tvSugHeight"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Suggestion Bar Height: 38dp"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekSugHeight"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="6dp"
+                android:max="20"
+                android:progress="10" />
+
+            <TextView
+                android:id="@+id/tvBottomHeight"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Bottom Bar Height: 36dp"
+                android:textColor="#D4D4DC"
+                android:textSize="13.5sp" />
+
+            <SeekBar
+                android:id="@+id/seekBottomHeight"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="10dp"
+                android:max="30"
+                android:progress="12" />
+
+            <Button
+                android:id="@+id/btnResetSizes"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_button_danger"
+                android:text="Reset All Sizes to Default"
+                android:textAllCaps="false"
+                android:textColor="#FFD6DA" />
+        </LinearLayout>
+
+        <!-- Sound, Vibration & Typing Preferences Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/bg_card_dark"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="iOS Sound, Vibration &amp; Typing"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
             <Switch
+                android:id="@+id/swSound"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:checked="true"
+                android:text="iOS Click Sound"
+                android:textColor="#E2E2E8" />
+
+            <TextView
+                android:id="@+id/tvSoundVol"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Click Sound Volume: 80%"
+                android:textColor="#D4D4DC"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekSoundVol"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="8dp"
+                android:max="90"
+                android:progress="70" />
+
+            <Switch
+                android:id="@+id/swHaptics"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:checked="true"
+                android:text="Taptic Vibration Feedback"
+                android:textColor="#E2E2E8" />
+
+            <TextView
+                android:id="@+id/tvVibStrength"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Vibration Duration: 12ms"
+                android:textColor="#D4D4DC"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seekVibStrength"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginBottom="8dp"
+                android:max="30"
+                android:progress="7" />
+
+            <Switch
                 android:id="@+id/swPopups"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:checked="true"
                 android:text="Key press popup bubbles"
                 android:textColor="#E2E2E8" />
 
             <Switch
-                android:id="@+id/swHaptics"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:checked="true"
-                android:text="Haptic vibration feedback"
-                android:textColor="#E2E2E8" />
-
-            <Switch
-                android:id="@+id/swSound"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:checked="false"
-                android:text="Key click sound"
-                android:textColor="#E2E2E8" />
-
-            <Switch
                 android:id="@+id/swAutoCap"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:checked="true"
                 android:text="Auto-capitalization"
                 android:textColor="#E2E2E8" />
@@ -141,12 +380,12 @@
                 android:layout_height="110dp"
                 android:background="@drawable/bg_button_primary"
                 android:gravity="top|start"
-                android:hint="Tap here to test Glass Keyboard..."
+                android:hint="Tap here to test sound, vibration, clipboard pill, and resizing..."
                 android:inputType="textMultiLine|textAutoCorrect"
                 android:padding="12dp"
                 android:textColor="#FFFFFF"
                 android:textColorHint="#7A7A82"
-                android:textSize="16sp" />
+                android:textSize="15.5sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

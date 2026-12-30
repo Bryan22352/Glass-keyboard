@@ -4,76 +4,125 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_keyboard_solid"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical"
     android:paddingStart="5dp"
-    android:paddingTop="2dp"
+    android:paddingTop="3dp"
     android:paddingEnd="5dp"
     android:paddingBottom="4dp">
 
-    <LinearLayout
+    <!-- Top Bar: Switches cleanly between 3-slot Suggestions and Swipeable Clipboard Pill -->
+    <FrameLayout
         android:id="@+id/suggestionBar"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:layout_marginBottom="2dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="38dp"
+        android:layout_marginBottom="4dp"
+        android:clipChildren="false">
 
-        <TextView
-            android:id="@+id/sug1"
-            android:layout_width="0dp"
+        <!-- Normal 3-Word Suggestion Row -->
+        <LinearLayout
+            android:id="@+id/suggestionsRow"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="I"
-            android:textColor="#A4A4AA"
-            android:textSize="15sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <View
-            android:layout_width="0.8dp"
-            android:layout_height="18dp"
-            android:background="#303034" />
+            <TextView
+                android:id="@+id/sug1"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackground"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="I"
+                android:textColor="#B4B4BC"
+                android:textSize="15sp" />
 
-        <TextView
-            android:id="@+id/sug2"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="The"
-            android:textColor="#A4A4AA"
-            android:textSize="15sp" />
+            <View
+                android:layout_width="0.8dp"
+                android:layout_height="18dp"
+                android:background="#33FFFFFF" />
 
-        <View
-            android:layout_width="0.8dp"
-            android:layout_height="18dp"
-            android:background="#303034" />
+            <TextView
+                android:id="@+id/sug2"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackground"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="The"
+                android:textColor="#B4B4BC"
+                android:textSize="15sp" />
 
-        <TextView
-            android:id="@+id/sug3"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="I'm"
-            android:textColor="#A4A4AA"
-            android:textSize="15sp" />
-    </LinearLayout>
+            <View
+                android:layout_width="0.8dp"
+                android:layout_height="18dp"
+                android:background="#33FFFFFF" />
 
+            <TextView
+                android:id="@+id/sug3"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackground"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="I'm"
+                android:textColor="#B4B4BC"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- Persistent Swipe-to-Dismiss Clipboard Pill -->
+        <LinearLayout
+            android:id="@+id/clipboardPill"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_clipboard_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:maxWidth="280dp"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="16dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="Copied item"
+                android:src="@drawable/ic_clipboard_blue" />
+
+            <TextView
+                android:id="@+id/clipboardPillText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:maxWidth="215dp"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="14.5sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Main Keyboard Container -->
     <LinearLayout
         android:id="@+id/mainKeysContainer"
         android:layout_width="match_parent"
@@ -97,6 +146,7 @@
             android:paddingEnd="18dp" />
 
         <LinearLayout
+            android:id="@+id/row3Container"
             android:layout_width="match_parent"
             android:layout_height="42dp"
             android:layout_marginBottom="9dp"
@@ -111,14 +161,13 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="9dp"
                 android:layout_weight="1.32"
-                android:background="@drawable/bg_key_action_selector"
                 android:clickable="true"
                 android:focusable="true">
 
                 <ImageView
                     android:id="@+id/imgShift"
-                    android:layout_width="19dp"
-                    android:layout_height="19dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:contentDescription="Shift"
                     android:src="@drawable/ic_shift" />
@@ -132,7 +181,7 @@
                     android:includeFontPadding="false"
                     android:text="#+="
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp"
+                    android:textSize="13.5sp"
                     android:visibility="gone" />
             </FrameLayout>
 
@@ -149,16 +198,16 @@
                 android:layout_height="match_parent"
                 android:layout_marginStart="9dp"
                 android:layout_weight="1.32"
-                android:background="@drawable/bg_key_action_selector"
                 android:contentDescription="Backspace"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_backspace" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/row4Container"
             android:layout_width="match_parent"
             android:layout_height="42dp"
-            android:layout_marginBottom="6dp"
+            android:layout_marginBottom="7dp"
             android:orientation="horizontal"
             android:paddingStart="3dp"
             android:paddingEnd="3dp">
@@ -169,7 +218,6 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="2.45"
-                android:background="@drawable/bg_key_action_selector"
                 android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
@@ -183,7 +231,6 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="4.95"
-                android:background="@drawable/bg_key_selector"
                 android:clickable="true"
                 android:focusable="true">
 
@@ -205,13 +252,13 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="2.45"
-                android:background="@drawable/bg_key_action_selector"
                 android:contentDescription="Return"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_return" />
         </LinearLayout>
 
         <RelativeLayout
+            android:id="@+id/bottomUtilityBar"
             android:layout_width="match_parent"
             android:layout_height="36dp"
             android:paddingStart="24dp"
@@ -219,8 +266,8 @@
 
             <ImageButton
                 android:id="@+id/btnEmoji"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true"
                 android:background="@android:color/transparent"
@@ -230,8 +277,8 @@
 
             <ImageButton
                 android:id="@+id/btnMic"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:background="@android:color/transparent"
@@ -241,6 +288,7 @@
         </RelativeLayout>
     </LinearLayout>
 
+    <!-- Scrollable Emoji Drawer -->
     <LinearLayout
         android:id="@+id/emojiDrawerContainer"
         android:layout_width="match_parent"
@@ -275,7 +323,6 @@
                 android:layout_width="46dp"
                 android:layout_height="32dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_key_action_selector"
                 android:gravity="center"
                 android:text="ABC"
                 android:textColor="#FFFFFF"
@@ -294,7 +341,6 @@
                 android:layout_width="42dp"
                 android:layout_height="32dp"
                 android:layout_marginStart="4dp"
-                android:background="@drawable/bg_key_action_selector"
                 android:contentDescription="Backspace"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_backspace" />

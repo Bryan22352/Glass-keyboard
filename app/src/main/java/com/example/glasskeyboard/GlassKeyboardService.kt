@@ -1,15 +1,23 @@
 package com.example.glasskeyboard
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
-import android.media.AudioManager
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -26,6 +34,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -35,6 +44,7 @@ import kotlin.math.abs
 class GlassKeyboardService : InputMethodService() {
 
     private enum class KeyboardMode { ALPHA, SYMBOLS_1, SYMBOLS_2 }
+    private enum class KeySoundType { LETTER, DELETE, MODIFIER }
 
     private var mode = KeyboardMode.ALPHA
     private var isShifted = false
@@ -45,28 +55,54 @@ class GlassKeyboardService : InputMethodService() {
     private var lastSpaceTapTime = 0L
 
     private lateinit var rootView: View
+    private lateinit var suggestionBar: FrameLayout
+    private lateinit var suggestionsRow: LinearLayout
+    private lateinit var clipboardPill: LinearLayout
+    private lateinit var clipboardPillText: TextView
+
     private lateinit var mainKeysContainer: View
     private lateinit var emojiDrawerContainer: View
     private lateinit var row1: LinearLayout
     private lateinit var row2: LinearLayout
+    private lateinit var row3Container: LinearLayout
     private lateinit var row3: LinearLayout
+    private lateinit var row4Container: LinearLayout
+    private lateinit var bottomUtilityBar: RelativeLayout
+
     private lateinit var btnShiftContainer: FrameLayout
+    private lateinit var btnBackspace: ImageButton
+    private lateinit var btnSymbols: TextView
+    private lateinit var btnSpace: FrameLayout
+    private lateinit var btnReturn: ImageButton
+    private lateinit var btnEmojiBackAbc: TextView
+    private lateinit var btnEmojiBackspace: ImageButton
     private lateinit var imgShift: ImageView
     private lateinit var txtShiftSymbol: TextView
-    private lateinit var btnSymbols: TextView
     private lateinit var sugViews: List<TextView>
     private lateinit var emojiGrid: GridView
     private lateinit var emojiCategoryTabs: LinearLayout
 
     private lateinit var predictor: WordPredictor
-    private lateinit var audioManager: AudioManager
+    private var soundPool: SoundPool? = null
+    private var soundClickId = 0
+    private var soundDeleteId = 0
+    private var soundModifierId = 0
+    private var vibrator: Vibrator? = null
+
+    private var clipboardManager: ClipboardManager? = null
+    private var activeClipText: String? = null
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+        mainHandler.post { checkClipboardAndUpdatePill() }
+    }
 
     private lateinit var popupWindow: PopupWindow
     private lateinit var popupText: TextView
 
     private val letterKeys = mutableListOf<TextView>()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var hidePopupRunnable: Runnable? = null; private var suggestRunnable: Runnable? = null
+    private var hidePopupRunnable: Runnable? = null
+    private var suggestRunnable: Runnable? = null
+    private var lastNavBottomInset = 0
 
     private var deleteTicks = 0
     private val deleteRunnable = object : Runnable {
@@ -105,19 +141,34 @@ class GlassKeyboardService : InputMethodService() {
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     override fun onCreateInputView(): View {
         predictor = WordPredictor(this)
-        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        initAudioAndHaptics()
+        initClipboardWatcher()
 
         rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
+
+        suggestionBar = rootView.findViewById(R.id.suggestionBar)
+        suggestionsRow = rootView.findViewById(R.id.suggestionsRow)
+        clipboardPill = rootView.findViewById(R.id.clipboardPill)
+        clipboardPillText = rootView.findViewById(R.id.clipboardPillText)
 
         mainKeysContainer = rootView.findViewById(R.id.mainKeysContainer)
         emojiDrawerContainer = rootView.findViewById(R.id.emojiDrawerContainer)
         row1 = rootView.findViewById(R.id.row1)
         row2 = rootView.findViewById(R.id.row2)
+        row3Container = rootView.findViewById(R.id.row3Container)
         row3 = rootView.findViewById(R.id.row3)
+        row4Container = rootView.findViewById(R.id.row4Container)
+        bottomUtilityBar = rootView.findViewById(R.id.bottomUtilityBar)
+
         btnShiftContainer = rootView.findViewById(R.id.btnShiftContainer)
+        btnBackspace = rootView.findViewById(R.id.btnBackspace)
+        btnSymbols = rootView.findViewById(R.id.btnSymbols)
+        btnSpace = rootView.findViewById(R.id.btnSpace)
+        btnReturn = rootView.findViewById(R.id.btnReturn)
+        btnEmojiBackAbc = rootView.findViewById(R.id.btnEmojiBackAbc)
+        btnEmojiBackspace = rootView.findViewById(R.id.btnEmojiBackspace)
         imgShift = rootView.findViewById(R.id.imgShift)
         txtShiftSymbol = rootView.findViewById(R.id.txtShiftSymbol)
-        btnSymbols = rootView.findViewById(R.id.btnSymbols)
         emojiGrid = rootView.findViewById(R.id.emojiGrid)
         emojiCategoryTabs = rootView.findViewById(R.id.emojiCategoryTabs)
 
@@ -129,29 +180,33 @@ class GlassKeyboardService : InputMethodService() {
 
         setupEdgeToEdgeInsets()
         setupPopupBubble()
+        setupClipboardPillGestures()
         buildKeyRows()
         setupSuggestionClicks()
         setupControlKeys()
         setupEmojiDrawer()
 
-        configureSeamlessSolidWindow()
+        applySizingAndAppearance()
+        checkClipboardAndUpdatePill()
         updateSuggestions()
         return rootView
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
-        configureSeamlessSolidWindow()
+        applySizingAndAppearance()
+        checkClipboardAndUpdatePill()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        configureSeamlessSolidWindow()
         if (isEmojiOpen) toggleEmojiDrawer(false)
         mode = KeyboardMode.ALPHA
         btnSymbols.text = "123"
         buildKeyRows()
+        applySizingAndAppearance()
         checkAutoCapitalize(info)
+        checkClipboardAndUpdatePill()
         updateSuggestions()
     }
 
@@ -173,21 +228,199 @@ class GlassKeyboardService : InputMethodService() {
         super.onFinishInputView(finishingInput)
         dismissPopupImmediately()
         mainHandler.removeCallbacks(deleteRunnable)
+        suggestRunnable?.let { mainHandler.removeCallbacks(it) }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            clipboardManager?.removePrimaryClipChangedListener(clipListener)
+        } catch (_: Exception) {
+        }
+        try {
+            soundPool?.release()
+        } catch (_: Exception) {
+        }
+        soundPool = null
+    }
+
+    private fun initAudioAndHaptics() {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        soundPool = SoundPool.Builder()
+            .setMaxStreams(8)
+            .setAudioAttributes(attrs)
+            .build().apply {
+                soundClickId = load(this@GlassKeyboardService, R.raw.ios_key_click, 1)
+                soundDeleteId = load(this@GlassKeyboardService, R.raw.ios_key_delete, 1)
+                soundModifierId = load(this@GlassKeyboardService, R.raw.ios_key_modifier, 1)
+            }
+
+        vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    }
+
+    private fun initClipboardWatcher() {
+        clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        try {
+            clipboardManager?.addPrimaryClipChangedListener(clipListener)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun checkClipboardAndUpdatePill() {
+        if (!::clipboardPill.isInitialized) return
+        val cm = clipboardManager ?: return
+        val rawClip = try {
+            val clip = cm.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(this)?.toString()?.trim()
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        val dismissed = KeyboardPrefs.getDismissedClip(this)
+        if (!rawClip.isNullOrBlank() && rawClip != dismissed) {
+            activeClipText = rawClip
+            clipboardPillText.text = rawClip.replace("\n", " ")
+            clipboardPill.translationX = 0f
+            clipboardPill.translationY = 0f
+            clipboardPill.alpha = 1f
+            clipboardPill.visibility = View.VISIBLE
+            suggestionsRow.visibility = View.INVISIBLE
+        } else {
+            activeClipText = null
+            clipboardPill.visibility = View.GONE
+            suggestionsRow.visibility = View.VISIBLE
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupClipboardPillGestures() {
+        val density = resources.displayMetrics.density
+        val tapSlop = 10f * density
+        val dismissX = 52f * density
+        val dismissUpY = -26f * density
+
+        var downRawX = 0f
+        var downRawY = 0f
+        var dragging = false
+
+        clipboardPill.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    dragging = false
+                    v.animate().cancel()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging && (abs(dx) > tapSlop || abs(dy) > tapSlop)) {
+                        dragging = true
+                    }
+                    if (dragging) {
+                        if (abs(dx) >= abs(dy)) {
+                            v.translationX = dx
+                            v.translationY = 0f
+                            v.alpha = (1f - abs(dx) / (dismissX * 1.8f)).coerceIn(0.15f, 1f)
+                        } else if (dy < 0f) {
+                            v.translationY = dy
+                            v.translationX = 0f
+                            v.alpha = (1f - abs(dy) / (abs(dismissUpY) * 1.8f)).coerceIn(0.15f, 1f)
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging) {
+                        // Tap pastes the copied item and keeps the pill until swiped away
+                        val textToPaste = activeClipText
+                        if (!textToPaste.isNullOrEmpty()) {
+                            performFeedback(v, KeySoundType.MODIFIER)
+                            currentInputConnection?.commitText(textToPaste, 1)
+                            v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(45L).withEndAction {
+                                v.animate().scaleX(1f).scaleY(1f).setDuration(60L).start()
+                            }.start()
+                        }
+                    } else if (abs(dx) >= dismissX || dy <= dismissUpY) {
+                        // Swipe dismiss!
+                        performFeedback(v, KeySoundType.DELETE)
+                        val targetX = if (abs(dx) >= abs(dy)) (if (dx > 0) 240f * density else -240f * density) else 0f
+                        val targetY = if (abs(dx) < abs(dy)) -60f * density else 0f
+                        val dismissedVal = activeClipText ?: ""
+                        KeyboardPrefs.setDismissedClip(this, dismissedVal)
+                        activeClipText = null
+                        v.animate()
+                            .translationX(targetX)
+                            .translationY(targetY)
+                            .alpha(0f)
+                            .setDuration(95L)
+                            .withEndAction {
+                                v.visibility = View.GONE
+                                v.translationX = 0f
+                                v.translationY = 0f
+                                v.alpha = 1f
+                                suggestionsRow.visibility = View.VISIBLE
+                                updateSuggestions()
+                            }.start()
+                    } else {
+                        // Snap back
+                        v.animate()
+                            .translationX(0f)
+                            .translationY(0f)
+                            .alpha(1f)
+                            .setDuration(90L)
+                            .start()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(80L).start()
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun setupEdgeToEdgeInsets() {
-        val density = resources.displayMetrics.density
-        val baseStart = (5 * density).toInt()
-        val baseTop = (2 * density).toInt()
-        val baseEnd = (5 * density).toInt()
-        val baseBottom = (4 * density).toInt()
-
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
-            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            view.setPadding(baseStart, baseTop, baseEnd, baseBottom + navBottom)
+            lastNavBottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            applyRootPadding()
             clearParentBackgrounds(view)
+            view.post { applyWindowTransparency() }
             WindowInsetsCompat.CONSUMED
         }
+
+        rootView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (KeyboardPrefs.isTransparencyEnabled(this)) {
+                applyWindowTransparency()
+            }
+        }
+    }
+
+    private fun applyRootPadding() {
+        val d = resources.displayMetrics.density
+        rootView.setPadding(
+            (5 * d).toInt(),
+            (3 * d).toInt(),
+            (5 * d).toInt(),
+            (4 * d).toInt() + lastNavBottomInset
+        )
     }
 
     private fun clearParentBackgrounds(view: View) {
@@ -203,17 +436,142 @@ class GlassKeyboardService : InputMethodService() {
         }
     }
 
-    private fun configureSeamlessSolidWindow() {
+    private fun applySizingAndAppearance() {
+        if (!::rootView.isInitialized) return
+        val d = resources.displayMetrics.density
+
+        val keyH = (KeyboardPrefs.getKeyHeightDp(this) * d).toInt()
+        val rowGap = (KeyboardPrefs.getRowGapVDp(this) * d).toInt()
+        val sugH = (KeyboardPrefs.getSugHeightDp(this) * d).toInt()
+        val bottomH = (KeyboardPrefs.getBottomHeightDp(this) * d).toInt()
+        val keyGapH = (KeyboardPrefs.getKeyGapHDp(this) * d).toInt()
+        val radiusPx = KeyboardPrefs.getKeyRadiusDp(this) * d
+        val isGlass = KeyboardPrefs.isTransparencyEnabled(this)
+
+        // Resize suggestion bar
+        (suggestionBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = sugH
+            suggestionBar.layoutParams = lp
+        }
+
+        // Resize key rows & row gaps
+        listOf(row1, row2, row3Container).forEach { r ->
+            (r.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.height = keyH
+                lp.bottomMargin = rowGap
+                r.layoutParams = lp
+            }
+        }
+        (row4Container.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = keyH
+            lp.bottomMargin = (rowGap * 0.78f).toInt().coerceAtLeast((4 * d).toInt())
+            row4Container.layoutParams = lp
+        }
+        (bottomUtilityBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = bottomH
+            bottomUtilityBar.layoutParams = lp
+        }
+
+        // Keep emoji drawer matched to total main keyboard height
+        val drawerH = (keyH * 4) + (rowGap * 3) + bottomH + (8 * d).toInt()
+        (emojiDrawerContainer.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = drawerH
+            emojiDrawerContainer.layoutParams = lp
+        }
+
+        // Dynamically build keycap drawables matching chosen corner radius + solid/glass look
+        letterKeys.forEach { tv ->
+            tv.background = createKeyDrawable(radiusPx, isAction = false, isGlass = isGlass)
+            (tv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.setMargins(keyGapH, 0, keyGapH, 0)
+                tv.layoutParams = lp
+            }
+        }
+
+        btnShiftContainer.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
+        btnBackspace.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
+        btnSymbols.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
+        btnSpace.background = createKeyDrawable(radiusPx, isAction = false, isGlass = isGlass)
+        btnReturn.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
+        btnEmojiBackAbc.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
+        btnEmojiBackspace.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
+
+        refreshKeyLabels()
+        applyRootPadding()
+        applyWindowTransparency()
+    }
+
+    private fun createKeyDrawable(radiusPx: Float, isAction: Boolean, isGlass: Boolean): Drawable {
+        val d = resources.displayMetrics.density
+        val normalBg = if (isGlass) {
+            val shadow = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx + 0.4f * d
+                setColor(Color.argb(64, 0, 0, 0))
+            }
+            val topRim = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(72, 255, 255, 255), Color.argb(14, 255, 255, 255))
+            ).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+            }
+            val faceTop = if (isAction) Color.argb(76, 130, 134, 144) else Color.argb(92, 142, 146, 156)
+            val faceBot = if (isAction) Color.argb(64, 108, 112, 122) else Color.argb(78, 118, 122, 132)
+            val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = (radiusPx - 0.3f * d).coerceAtLeast(1f)
+            }
+            LayerDrawable(arrayOf(shadow, topRim, face)).apply {
+                setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
+                setLayerInset(1, 0, 0, 0, (0.9f * d).toInt())
+                setLayerInset(2, (0.6f * d).toInt(), (0.7f * d).toInt(), (0.6f * d).toInt(), (1.1f * d).toInt())
+            }
+        } else {
+            val shadow = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx + 0.3f * d
+                setColor(Color.parseColor("#151517"))
+            }
+            val rimTop = if (isAction) Color.parseColor("#505053") else Color.parseColor("#525255")
+            val rimBot = if (isAction) Color.parseColor("#424244") else Color.parseColor("#434345")
+            val rim = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(rimTop, rimBot)).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+            }
+            val faceTop = if (isAction) Color.parseColor("#474749") else Color.parseColor("#48484A")
+            val faceBot = if (isAction) Color.parseColor("#434345") else Color.parseColor("#444446")
+            val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = (radiusPx - 0.2f * d).coerceAtLeast(1f)
+            }
+            LayerDrawable(arrayOf(shadow, rim, face)).apply {
+                setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
+                setLayerInset(1, 0, 0, 0, (0.9f * d).toInt())
+                setLayerInset(2, 0, (0.6f * d).toInt(), 0, (1f * d).toInt())
+            }
+        }
+
+        val pressedBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(if (isGlass) Color.argb(150, 175, 178, 188) else Color.parseColor("#646468"))
+        }
+
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressedBg)
+            addState(intArrayOf(), normalBg)
+        }
+    }
+
+    private fun applyWindowTransparency() {
         val win = window?.window ?: return
 
-        // Keep edge-to-edge transparent nav bar so NO separate black bar appears under the keyboard,
-        // while rootView itself is 100% solid opaque matte dark charcoal (bg_keyboard_solid).
         WindowCompat.setDecorFitsSystemWindows(win, false)
         win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         @Suppress("DEPRECATION")
         win.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
         win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        win.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         win.setDimAmount(0f)
 
         @Suppress("DEPRECATION")
@@ -221,17 +579,26 @@ class GlassKeyboardService : InputMethodService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             win.isNavigationBarContrastEnforced = false
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            win.setBackgroundBlurRadius(0)
-        }
-
-        win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         win.decorView.setBackgroundColor(Color.TRANSPARENT)
+        clearParentBackgrounds(rootView)
 
-        if (::rootView.isInitialized) {
+        if (!KeyboardPrefs.isTransparencyEnabled(this)) {
+            SamsungBlurHelper.clearAllBlur(win, rootView)
             rootView.setBackgroundResource(R.drawable.bg_keyboard_solid)
-            clearParentBackgrounds(rootView)
-            ViewCompat.requestApplyInsets(rootView)
+            KeyboardPrefs.setLastBlurStatus(this, "Solid Matte Mode (Transparency Off)")
+        } else {
+            val blurRadius = KeyboardPrefs.getBlurRadius(this)
+            val tintPercent = KeyboardPrefs.getTintPercent(this)
+            val topCornerPx = 20f * resources.displayMetrics.density
+            val status = SamsungBlurHelper.applyGlassBlur(
+                context = this,
+                win = win,
+                targetView = rootView,
+                blurRadius = blurRadius,
+                tintPercent = tintPercent,
+                topCornerPx = topCornerPx
+            )
+            KeyboardPrefs.setLastBlurStatus(this, status)
         }
     }
 
@@ -247,7 +614,9 @@ class GlassKeyboardService : InputMethodService() {
         ).apply {
             isTouchable = false
             isClippingEnabled = false
-            animationStyle = 0; enterTransition = null; exitTransition = null
+            animationStyle = 0
+            enterTransition = null
+            exitTransition = null
         }
     }
 
@@ -258,8 +627,8 @@ class GlassKeyboardService : InputMethodService() {
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
 
         val density = resources.displayMetrics.density
-        val popupW = (anchor.width * 1.48f).toInt().coerceAtLeast((46 * density).toInt())
-        val popupH = (58 * density).toInt()
+        val popupW = (anchor.width * 1.48f).toInt().coerceAtLeast((44 * density).toInt())
+        val popupH = (54 * density).toInt()
 
         popupText.text = label
         popupWindow.width = popupW
@@ -305,7 +674,7 @@ class GlassKeyboardService : InputMethodService() {
             tv.setOnClickListener {
                 val chosen = tv.text.toString()
                 if (chosen.isBlank()) return@setOnClickListener
-                performFeedback(it)
+                performFeedback(it, KeySoundType.MODIFIER)
 
                 val ic = currentInputConnection ?: return@setOnClickListener
                 val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
@@ -329,7 +698,7 @@ class GlassKeyboardService : InputMethodService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun setupControlKeys() {
         btnShiftContainer.setOnClickListener {
-            performFeedback(it)
+            performFeedback(it, KeySoundType.MODIFIER)
             when (mode) {
                 KeyboardMode.ALPHA -> {
                     val now = System.currentTimeMillis()
@@ -347,25 +716,26 @@ class GlassKeyboardService : InputMethodService() {
                 KeyboardMode.SYMBOLS_1 -> {
                     mode = KeyboardMode.SYMBOLS_2
                     buildKeyRows()
+                    applySizingAndAppearance()
                 }
                 KeyboardMode.SYMBOLS_2 -> {
                     mode = KeyboardMode.SYMBOLS_1
                     buildKeyRows()
+                    applySizingAndAppearance()
                 }
             }
         }
 
-        val btnBackspace = rootView.findViewById<ImageButton>(R.id.btnBackspace)
         attachBackspaceTouch(btnBackspace)
 
         btnSymbols.setOnClickListener {
-            performFeedback(it)
+            performFeedback(it, KeySoundType.MODIFIER)
             mode = if (mode == KeyboardMode.ALPHA) KeyboardMode.SYMBOLS_1 else KeyboardMode.ALPHA
             btnSymbols.text = if (mode == KeyboardMode.ALPHA) "123" else "ABC"
             buildKeyRows()
+            applySizingAndAppearance()
         }
 
-        val btnSpace = rootView.findViewById<View>(R.id.btnSpace)
         val swipeStepPx = 14f * resources.displayMetrics.density
         var lastTrackX = 0f
         var didSwipeCursor = false
@@ -412,8 +782,8 @@ class GlassKeyboardService : InputMethodService() {
             }
         }
 
-        rootView.findViewById<ImageButton>(R.id.btnReturn).setOnClickListener {
-            performFeedback(it)
+        btnReturn.setOnClickListener {
+            performFeedback(it, KeySoundType.MODIFIER)
             learnWordBeforeCursor()
             val imeAction = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
                 ?: EditorInfo.IME_ACTION_UNSPECIFIED
@@ -430,12 +800,12 @@ class GlassKeyboardService : InputMethodService() {
         }
 
         rootView.findViewById<ImageButton>(R.id.btnEmoji).setOnClickListener {
-            performFeedback(it)
+            performFeedback(it, KeySoundType.MODIFIER)
             toggleEmojiDrawer(!isEmojiOpen)
         }
 
         rootView.findViewById<ImageButton>(R.id.btnMic).setOnClickListener {
-            performFeedback(it)
+            performFeedback(it, KeySoundType.MODIFIER)
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
@@ -447,7 +817,7 @@ class GlassKeyboardService : InputMethodService() {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
-                    performFeedback(v)
+                    performFeedback(v, KeySoundType.DELETE)
                     deleteTicks = 0
                     deleteOneChar()
                     mainHandler.postDelayed(deleteRunnable, 240L)
@@ -464,7 +834,7 @@ class GlassKeyboardService : InputMethodService() {
     }
 
     private fun handleSpacebarTap(v: View) {
-        performFeedback(v)
+        performFeedback(v, KeySoundType.MODIFIER)
         val ic = currentInputConnection ?: return
         val now = System.currentTimeMillis()
         val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
@@ -537,17 +907,20 @@ class GlassKeyboardService : InputMethodService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun populateRow(container: LinearLayout, keys: List<String>) {
         container.removeAllViews()
-        val marginPx = (3.0f * resources.displayMetrics.density).toInt()
+        val d = resources.displayMetrics.density
+        val marginPx = (KeyboardPrefs.getKeyGapHDp(this) * d).toInt()
+        val radiusPx = KeyboardPrefs.getKeyRadiusDp(this) * d
+        val isGlass = KeyboardPrefs.isTransparencyEnabled(this)
 
         keys.forEach { rawLabel ->
             val keyView = TextView(this).apply {
                 text = rawLabel
-                textSize = 21.5f
+                textSize = KeyboardPrefs.getKeyFontSp(this@GlassKeyboardService).toFloat()
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.bg_key_selector)
+                background = createKeyDrawable(radiusPx, isAction = false, isGlass = isGlass)
                 isClickable = true
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(
@@ -563,7 +936,7 @@ class GlassKeyboardService : InputMethodService() {
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
                             v.isPressed = true
-                            performFeedback(v)
+                            performFeedback(v, KeySoundType.LETTER)
                             showKeyPopup(v, labelNow)
                             true
                         }
@@ -599,6 +972,7 @@ class GlassKeyboardService : InputMethodService() {
     }
 
     private fun refreshKeyLabels() {
+        val baseSp = KeyboardPrefs.getKeyFontSp(this).toFloat()
         when (mode) {
             KeyboardMode.ALPHA -> {
                 imgShift.visibility = View.VISIBLE
@@ -614,20 +988,20 @@ class GlassKeyboardService : InputMethodService() {
                 letterKeys.forEach { tv ->
                     val current = tv.text.toString()
                     tv.text = if (upper) current.uppercase() else current.lowercase()
-                    tv.textSize = if (upper) 19.5f else 21.5f
+                    tv.textSize = if (upper) (baseSp - 2f).coerceAtLeast(13f) else baseSp
                 }
             }
             KeyboardMode.SYMBOLS_1 -> {
                 imgShift.visibility = View.GONE
                 txtShiftSymbol.visibility = View.VISIBLE
                 txtShiftSymbol.text = "#+="
-                letterKeys.forEach { it.textSize = 20.5f }
+                letterKeys.forEach { it.textSize = (baseSp - 1f).coerceAtLeast(14f) }
             }
             KeyboardMode.SYMBOLS_2 -> {
                 imgShift.visibility = View.GONE
                 txtShiftSymbol.visibility = View.VISIBLE
                 txtShiftSymbol.text = "123"
-                letterKeys.forEach { it.textSize = 20.5f }
+                letterKeys.forEach { it.textSize = (baseSp - 1f).coerceAtLeast(14f) }
             }
         }
     }
@@ -659,7 +1033,14 @@ class GlassKeyboardService : InputMethodService() {
         if (word.isNotEmpty()) predictor.learn(word)
     }
 
-    private fun updateSuggestions() { suggestRunnable?.let { mainHandler.removeCallbacks(it) }; val r = Runnable { runSuggestionUpdate() }; suggestRunnable = r; mainHandler.postDelayed(r, 45L) } private fun runSuggestionUpdate() {
+    private fun updateSuggestions() {
+        suggestRunnable?.let { mainHandler.removeCallbacks(it) }
+        val r = Runnable { runSuggestionUpdate() }
+        suggestRunnable = r
+        mainHandler.postDelayed(r, 45L)
+    }
+
+    private fun runSuggestionUpdate() {
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: ""
         val suggestions = predictor.getSuggestions(before)
         sugViews.forEachIndexed { idx, tv ->
@@ -668,12 +1049,11 @@ class GlassKeyboardService : InputMethodService() {
     }
 
     private fun setupEmojiDrawer() {
-        rootView.findViewById<TextView>(R.id.btnEmojiBackAbc).setOnClickListener {
-            performFeedback(it)
+        btnEmojiBackAbc.setOnClickListener {
+            performFeedback(it, KeySoundType.MODIFIER)
             toggleEmojiDrawer(false)
         }
 
-        val btnEmojiBackspace = rootView.findViewById<ImageButton>(R.id.btnEmojiBackspace)
         attachBackspaceTouch(btnEmojiBackspace)
 
         emojiCategoryTabs.removeAllViews()
@@ -688,7 +1068,7 @@ class GlassKeyboardService : InputMethodService() {
                     1f
                 )
                 setOnClickListener {
-                    performFeedback(it)
+                    performFeedback(it, KeySoundType.MODIFIER)
                     selectedEmojiTab = index
                     refreshEmojiCategory()
                 }
@@ -735,7 +1115,7 @@ class GlassKeyboardService : InputMethodService() {
                 val emoji = emojis[position]
                 tv.text = emoji
                 tv.setOnClickListener {
-                    performFeedback(it)
+                    performFeedback(it, KeySoundType.LETTER)
                     currentInputConnection?.commitText(emoji, 1)
                     KeyboardPrefs.addRecentEmoji(this@GlassKeyboardService, emoji)
                 }
@@ -744,12 +1124,34 @@ class GlassKeyboardService : InputMethodService() {
         }
     }
 
-    private fun performFeedback(view: View) {
+    private fun performFeedback(view: View, type: KeySoundType) {
+        // Real Taptic Vibration (works even if Samsung system touch feedback is turned down)
         if (KeyboardPrefs.isHapticsEnabled(this)) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            val durMs = KeyboardPrefs.getVibrationMs(this).toLong()
+            val vib = vibrator
+            if (vib != null && vib.hasVibrator()) {
+                try {
+                    val amp = if (type == KeySoundType.LETTER) 135 else 165
+                    vib.vibrate(VibrationEffect.createOneShot(durMs, amp))
+                } catch (_: Exception) {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                }
+            } else {
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            }
         }
+
+        // Authentic low-latency iOS keyboard click sound via SoundPool
         if (KeyboardPrefs.isSoundEnabled(this)) {
-            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.5f)
+            val vol = KeyboardPrefs.getSoundVolume(this) / 100f
+            val sid = when (type) {
+                KeySoundType.LETTER -> soundClickId
+                KeySoundType.DELETE -> soundDeleteId
+                KeySoundType.MODIFIER -> soundModifierId
+            }
+            if (sid != 0) {
+                soundPool?.play(sid, vol, vol, 1, 0, 1.0f)
+            }
         }
     }
 }
