@@ -65,8 +65,8 @@ import kotlin.math.abs
 class FrostKeyboardService : InputMethodService() {
 
     companion object {
-        private val PURE_OTP_REGEX = PURE_OTP_REGEX
-        private val WHITESPACE_REGEX = WHITESPACE_REGEX
+        private val PURE_OTP_REGEX = Regex("^[0-9]{4,8}$")
+        private val WHITESPACE_REGEX = Regex("\\s+")
     }
 
     private enum class KeyboardMode { ALPHA, SYMBOLS_1, SYMBOLS_2 }
