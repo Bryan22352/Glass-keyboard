@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -28,11 +29,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.GridView
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -51,26 +54,93 @@ class FrostKeyboardService : InputMethodService() {
     private enum class KeyboardMode { ALPHA, SYMBOLS_1, SYMBOLS_2 }
     private enum class KeySoundType { LETTER, DELETE, MODIFIER }
 
+    private inner class AnimatedSuggestionSlot(
+        val container: FrameLayout,
+        val viewA: TextView,
+        val viewB: TextView
+    ) {
+        private var showingA = true
+        var currentText: String = viewA.text.toString()
+            private set
+
+        fun setTextColor(color: Int) {
+            viewA.setTextColor(color)
+            viewB.setTextColor(color)
+        }
+
+        fun setTextAnimated(newText: String) {
+            if (newText == currentText) return
+            currentText = newText
+
+            val d = resources.displayMetrics.density
+            val outView = if (showingA) viewA else viewB
+            val inView = if (showingA) viewB else viewA
+            showingA = !showingA
+
+            outView.animate().cancel()
+            inView.animate().cancel()
+
+            // Smooth iOS / Cupertino vertical slide + cross-fade morph (matching video_1.mp4!)
+            outView.animate()
+                .alpha(0f)
+                .translationY(-7f * d)
+                .scaleX(0.93f)
+                .scaleY(0.93f)
+                .setDuration(105L)
+                .setInterpolator(DecelerateInterpolator(1.4f))
+                .start()
+
+            inView.text = newText
+            inView.alpha = 0f
+            inView.translationY = 8f * d
+            inView.scaleX = 0.94f
+            inView.scaleY = 0.94f
+            inView.animate()
+                .alpha(if (newText.isBlank()) 0f else 1f)
+                .translationY(0f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(140L)
+                .setInterpolator(DecelerateInterpolator(1.7f))
+                .start()
+        }
+    }
+
     private var mode = KeyboardMode.ALPHA
     private var isShifted = false
     private var isCapsLock = false
     private var isEmojiOpen = false
-    private var selectedEmojiTab = 1
+    private var selectedEmojiTab = 0
+    private var activeEmojiFilterName: String? = null
+    private var activeEmojiFilterList: List<String>? = null
     private var lastShiftTapTime = 0L
     private var lastSpaceTapTime = 0L
     private var loadedSoundPack = ""
     private var loadedCustomSoundPath = ""
 
+    private var emojiTypeface: Typeface? = null
+    private var loadedEmojiFontKey = ""
+
     private lateinit var rootView: View
     private lateinit var suggestionBar: FrameLayout
     private lateinit var suggestionsRow: LinearLayout
+    private lateinit var sugDiv1: View
+    private lateinit var sugDiv2: View
+    private lateinit var sugSlots: List<AnimatedSuggestionSlot>
     private lateinit var clipboardPill: LinearLayout
     private lateinit var clipboardPillText: TextView
     private lateinit var otpPill: LinearLayout
+    private lateinit var otpPillLabel: TextView
     private lateinit var otpPillCode: TextView
 
     private lateinit var mainKeysContainer: View
     private lateinit var emojiDrawerContainer: View
+    private lateinit var emojiSearchBar: LinearLayout
+    private lateinit var tvEmojiSearchHint: TextView
+    private lateinit var btnClearEmojiSearch: TextView
+    private lateinit var emojiQuickSearchRow: HorizontalScrollView
+    private lateinit var emojiSearchChips: LinearLayout
+    private lateinit var tvEmojiCategoryTitle: TextView
     private lateinit var numberRow: LinearLayout
     private lateinit var row1: LinearLayout
     private lateinit var row2: LinearLayout
@@ -87,12 +157,13 @@ class FrostKeyboardService : InputMethodService() {
     private lateinit var txtSpaceLang: TextView
     private lateinit var btnPeriod: TextView
     private lateinit var btnReturn: ImageButton
+    private lateinit var btnEmoji: ImageButton
     private lateinit var btnMic: ImageButton
     private lateinit var btnEmojiBackAbc: TextView
     private lateinit var btnEmojiBackspace: ImageButton
+    private lateinit var btnEmojiMic: ImageButton
     private lateinit var imgShift: ImageView
     private lateinit var txtShiftSymbol: TextView
-    private lateinit var sugViews: List<TextView>
     private lateinit var emojiGrid: GridView
     private lateinit var emojiCategoryTabs: LinearLayout
 
@@ -176,10 +247,18 @@ class FrostKeyboardService : InputMethodService() {
         listOf("अ", "आ", "इ", "उ", "ए", "ओ", "ा")
     )
 
+    // Standard iOS Symbol Pages
     private val symbolRows1 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("-", "/", ":", ";", "(", ")", "$", "&", "@"),
         listOf(".", ",", "?", "!", "'", "\"", "#")
+    )
+
+    // Exact Cupertino (Video) Symbol Page 1 (from 00:10 & 00:15 of video_1.mp4!)
+    private val cupertinoSymbolRows1 = listOf(
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+        listOf("-", "/", ":", ";", "(", ")", "$", "&", "@", "\""),
+        listOf(".", ",", "?", "!", "'")
     )
 
     private val symbolRows2 = listOf(
@@ -195,18 +274,47 @@ class FrostKeyboardService : InputMethodService() {
         predictor = WordPredictor(this)
         initAudioAndHaptics()
         initClipboardAndOtpWatchers()
+        ensureEmojiFontLoaded()
 
         rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
 
         suggestionBar = rootView.findViewById(R.id.suggestionBar)
         suggestionsRow = rootView.findViewById(R.id.suggestionsRow)
+        sugDiv1 = rootView.findViewById(R.id.sugDiv1)
+        sugDiv2 = rootView.findViewById(R.id.sugDiv2)
         clipboardPill = rootView.findViewById(R.id.clipboardPill)
         clipboardPillText = rootView.findViewById(R.id.clipboardPillText)
         otpPill = rootView.findViewById(R.id.otpPill)
+        otpPillLabel = rootView.findViewById(R.id.otpPillLabel)
         otpPillCode = rootView.findViewById(R.id.otpPillCode)
+
+        sugSlots = listOf(
+            AnimatedSuggestionSlot(
+                rootView.findViewById(R.id.sugSlot1),
+                rootView.findViewById(R.id.sug1A),
+                rootView.findViewById(R.id.sug1B)
+            ),
+            AnimatedSuggestionSlot(
+                rootView.findViewById(R.id.sugSlot2),
+                rootView.findViewById(R.id.sug2A),
+                rootView.findViewById(R.id.sug2B)
+            ),
+            AnimatedSuggestionSlot(
+                rootView.findViewById(R.id.sugSlot3),
+                rootView.findViewById(R.id.sug3A),
+                rootView.findViewById(R.id.sug3B)
+            )
+        )
 
         mainKeysContainer = rootView.findViewById(R.id.mainKeysContainer)
         emojiDrawerContainer = rootView.findViewById(R.id.emojiDrawerContainer)
+        emojiSearchBar = rootView.findViewById(R.id.emojiSearchBar)
+        tvEmojiSearchHint = rootView.findViewById(R.id.tvEmojiSearchHint)
+        btnClearEmojiSearch = rootView.findViewById(R.id.btnClearEmojiSearch)
+        emojiQuickSearchRow = rootView.findViewById(R.id.emojiQuickSearchRow)
+        emojiSearchChips = rootView.findViewById(R.id.emojiSearchChips)
+        tvEmojiCategoryTitle = rootView.findViewById(R.id.tvEmojiCategoryTitle)
+
         numberRow = rootView.findViewById(R.id.numberRow)
         row1 = rootView.findViewById(R.id.row1)
         row2 = rootView.findViewById(R.id.row2)
@@ -223,19 +331,15 @@ class FrostKeyboardService : InputMethodService() {
         txtSpaceLang = rootView.findViewById(R.id.txtSpaceLang)
         btnPeriod = rootView.findViewById(R.id.btnPeriod)
         btnReturn = rootView.findViewById(R.id.btnReturn)
+        btnEmoji = rootView.findViewById(R.id.btnEmoji)
         btnMic = rootView.findViewById(R.id.btnMic)
         btnEmojiBackAbc = rootView.findViewById(R.id.btnEmojiBackAbc)
         btnEmojiBackspace = rootView.findViewById(R.id.btnEmojiBackspace)
+        btnEmojiMic = rootView.findViewById(R.id.btnEmojiMic)
         imgShift = rootView.findViewById(R.id.imgShift)
         txtShiftSymbol = rootView.findViewById(R.id.txtShiftSymbol)
         emojiGrid = rootView.findViewById(R.id.emojiGrid)
         emojiCategoryTabs = rootView.findViewById(R.id.emojiCategoryTabs)
-
-        sugViews = listOf(
-            rootView.findViewById(R.id.sug1),
-            rootView.findViewById(R.id.sug2),
-            rootView.findViewById(R.id.sug3)
-        )
 
         setupEdgeToEdgeInsets()
         setupPopupBubble()
@@ -256,6 +360,7 @@ class FrostKeyboardService : InputMethodService() {
     override fun onWindowShown() {
         super.onWindowShown()
         ensureSoundPackLoaded()
+        ensureEmojiFontLoaded()
         applySizingAndAppearance()
         checkClipboardAndOtpPills()
     }
@@ -263,6 +368,7 @@ class FrostKeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         ensureSoundPackLoaded()
+        ensureEmojiFontLoaded()
         if (isEmojiOpen) toggleEmojiDrawer(false)
         mode = KeyboardMode.ALPHA
         btnSymbols.text = "123"
@@ -309,6 +415,43 @@ class FrostKeyboardService : InputMethodService() {
         } catch (_: Exception) {
         }
         soundPool = null
+    }
+
+    private fun ensureEmojiFontLoaded() {
+        val enabled = FrostPrefs.isIosEmojiEnabled(this)
+        val customPath = FrostPrefs.getCustomEmojiFontPath(this)
+        val key = "$enabled|$customPath"
+        if (key == loadedEmojiFontKey) return
+        loadedEmojiFontKey = key
+
+        if (!enabled) {
+            emojiTypeface = null
+            return
+        }
+
+        // Priority 1: User-imported custom iOS emoji .ttf
+        if (customPath.isNotBlank()) {
+            val f = File(customPath)
+            if (f.exists()) {
+                try {
+                    emojiTypeface = Typeface.createFromFile(f)
+                    return
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        // Priority 2: Bundled AppleColorEmoji.ttf (CBDT/CBLC auto-bundled during GitHub Actions build)
+        try {
+            val assetList = assets.list("fonts")
+            if (assetList != null && "AppleColorEmoji.ttf" in assetList) {
+                emojiTypeface = Typeface.createFromAsset(assets, "fonts/AppleColorEmoji.ttf")
+                return
+            }
+        } catch (_: Exception) {
+        }
+
+        emojiTypeface = null
     }
 
     private fun initAudioAndHaptics() {
@@ -403,14 +546,12 @@ class FrostKeyboardService : InputMethodService() {
     private fun checkClipboardAndOtpPills() {
         if (!::clipboardPill.isInitialized) return
 
-        // Priority 1: Active OTP from incoming SMS/Notification
         val pendingOtp = FrostPrefs.getActiveOtp(this)
         if (!pendingOtp.isNullOrBlank()) {
             showOtpPill(pendingOtp)
             return
         }
 
-        // Priority 2: Clipboard text (also detects copied OTP codes!)
         val cm = clipboardManager
         val rawClip = try {
             val clip = cm?.primaryClip
@@ -429,7 +570,6 @@ class FrostKeyboardService : InputMethodService() {
 
         val dismissed = FrostPrefs.getDismissedClip(this)
         if (!rawClip.isNullOrBlank() && rawClip != dismissed) {
-            // If user copied a pure 4-8 digit OTP or OTP text and OTP pill is enabled, show green OTP pill
             val isPureOtp = rawClip.matches(Regex("^[0-9]{4,8}$"))
             val extractedOtp = if (isPureOtp) rawClip else OtpNotificationListener.extractOtp(rawClip)
             if (FrostPrefs.isOtpEnabled(this) && !extractedOtp.isNullOrBlank() && rawClip.length <= 40) {
@@ -670,12 +810,89 @@ class FrostKeyboardService : InputMethodService() {
         val bottomH = (FrostPrefs.getBottomHeightDp(this) * d).toInt()
         val keyGapH = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
         val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
-        val theme = FrostPrefs.getThemeMode(this)
+        val theme = FrostPrefs.resolveEffectiveTheme(this)
+        val isLight = FrostPrefs.isLightTheme(this)
+        val isCupertino = FrostPrefs.isCupertinoVideoLayout(this)
         val showNumbers = FrostPrefs.isShowNumberRow(this)
         val showCommaPeriod = FrostPrefs.isShowCommaPeriod(this)
 
-        txtSpaceLang.text = FrostPrefs.getCurrentLanguage(this)
+        val fgColor = if (isLight) Color.parseColor("#141518") else Color.WHITE
+        val sugColor = if (isLight) Color.parseColor("#2A2C32") else Color.parseColor("#C2C2CA")
+        val divColor = if (isLight) Color.parseColor("#C7CBD4") else Color.parseColor("#33FFFFFF")
+        val spaceHintColor = if (isLight) Color.parseColor("#9A9FA8") else Color.parseColor("#9A9AA0")
+
+        // Spacebar language label: Cupertino Video layout centers "English (US)" like video 00:10; default iOS keeps bottom-right "EN"
+        val spaceLp = txtSpaceLang.layoutParams as FrameLayout.LayoutParams
+        if (isCupertino) {
+            txtSpaceLang.text = FrostPrefs.getCurrentLanguageFullName(this)
+            txtSpaceLang.textSize = 13.5f
+            spaceLp.gravity = Gravity.CENTER
+            txtSpaceLang.setPadding(0, 0, 0, 0)
+        } else {
+            txtSpaceLang.text = FrostPrefs.getCurrentLanguage(this)
+            txtSpaceLang.textSize = 9.5f
+            spaceLp.gravity = Gravity.BOTTOM or Gravity.END
+            txtSpaceLang.setPadding(0, 0, (8 * d).toInt(), (3 * d).toInt())
+        }
+        txtSpaceLang.layoutParams = spaceLp
+        txtSpaceLang.setTextColor(spaceHintColor)
+
+        // Suggestion bar + Dividers + Pills theme colors
+        sugSlots.forEach { it.setTextColor(sugColor) }
+        sugDiv1.setBackgroundColor(divColor)
+        sugDiv2.setBackgroundColor(divColor)
+
+        clipboardPill.setBackgroundResource(if (isLight) R.drawable.bg_clipboard_pill_light else R.drawable.bg_clipboard_pill)
+        clipboardPillText.setTextColor(if (isLight) Color.parseColor("#141518") else Color.WHITE)
+        otpPill.setBackgroundResource(if (isLight) R.drawable.bg_otp_pill_light else R.drawable.bg_otp_pill)
+        otpPillLabel.setTextColor(if (isLight) Color.parseColor("#148557") else Color.parseColor("#88F5C8"))
+        otpPillCode.setTextColor(if (isLight) Color.parseColor("#0D261C") else Color.WHITE)
+
+        // Emoji icon: Cupertino Video layout uses outlined smiley (00:01); default uses solid smiley
+        btnEmoji.setImageResource(if (isCupertino) R.drawable.ic_emoji_outlined else R.drawable.ic_emoji)
         btnMic.visibility = if (FrostPrefs.isVoiceMicVisible(this)) View.VISIBLE else View.GONE
+        btnEmojiMic.visibility = if (FrostPrefs.isVoiceMicVisible(this)) View.VISIBLE else View.GONE
+
+        // Tint all vector icons cleanly for Light vs Dark mode
+        val iconTint = if (isLight) Color.parseColor("#1C1D22") else Color.WHITE
+        val mutedIconTint = if (isLight) Color.parseColor("#3B3E46") else Color.parseColor("#EAEAEF")
+        imgShift.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
+        btnBackspace.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
+        btnReturn.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
+        btnEmoji.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
+        btnMic.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
+        btnEmojiBackspace.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
+        btnEmojiMic.setColorFilter(mutedIconTint, PorterDuff.Mode.SRC_IN)
+
+        txtShiftSymbol.setTextColor(fgColor)
+        btnSymbols.setTextColor(fgColor)
+        btnComma.setTextColor(fgColor)
+        btnPeriod.setTextColor(fgColor)
+        btnEmojiBackAbc.setTextColor(fgColor)
+
+        // Emoji drawer search bar & header light/dark styling
+        val searchBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 19f * d
+            setColor(if (isLight) Color.WHITE else Color.parseColor("#33343A"))
+        }
+        emojiSearchBar.background = searchBg
+        tvEmojiSearchHint.setTextColor(if (isLight) Color.parseColor("#7D828C") else Color.parseColor("#9A9DA6"))
+        tvEmojiCategoryTitle.setTextColor(if (isLight) Color.parseColor("#656A74") else Color.parseColor("#9A9DA6"))
+
+        // Update floating key popup bubble styling for Light/Dark & Cupertino pill roundness
+        val popupRadius = if (isCupertino) 20f * d else 11f * d
+        val popupBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = popupRadius
+            setColor(if (isLight) Color.WHITE else Color.parseColor("#545458"))
+            setStroke(
+                (1f * d).toInt().coerceAtLeast(1),
+                if (isLight) Color.parseColor("#CFD4DE") else Color.parseColor("#707076")
+            )
+        }
+        popupText.background = popupBg
+        popupText.setTextColor(fgColor)
 
         // Number row visibility & height
         numberRow.visibility = if (showNumbers) View.VISIBLE else View.GONE
@@ -725,13 +942,14 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         val extraNumH = if (showNumbers) (numH + rowGap) else 0
-        val drawerH = (keyH * 4) + (rowGap * 3) + bottomH + extraNumH + (8 * d).toInt()
+        val drawerH = (keyH * 4) + (rowGap * 3) + bottomH + extraNumH + sugH + (10 * d).toInt()
         (emojiDrawerContainer.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.height = drawerH
             emojiDrawerContainer.layoutParams = lp
         }
 
         numberKeys.forEach { tv ->
+            tv.setTextColor(fgColor)
             tv.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
             (tv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.setMargins(keyGapH, 0, keyGapH, 0)
@@ -740,6 +958,7 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         letterKeys.forEach { tv ->
+            tv.setTextColor(fgColor)
             tv.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
             (tv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.setMargins(keyGapH, 0, keyGapH, 0)
@@ -754,10 +973,12 @@ class FrostKeyboardService : InputMethodService() {
         btnSpace.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
         btnPeriod.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
         btnReturn.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
-        btnEmojiBackAbc.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
-        btnEmojiBackspace.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
 
         refreshKeyLabels()
+        if (isEmojiOpen) {
+            refreshEmojiSearchChips()
+            refreshEmojiCategory()
+        }
         applyRootPadding()
         applyWindowThemeAndBlur()
     }
@@ -765,6 +986,39 @@ class FrostKeyboardService : InputMethodService() {
     private fun createKeyDrawable(radiusPx: Float, isAction: Boolean, theme: String): Drawable {
         val d = resources.displayMetrics.density
         val normalBg = when (theme) {
+            "Light" -> {
+                // Exact Cupertino Light Mode from video_1.mp4: Pure white keys with crisp soft shadow
+                val shadow = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx + 0.3f * d
+                    setColor(Color.parseColor("#B6BCC6"))
+                }
+                val face = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx
+                    setColor(Color.WHITE)
+                }
+                LayerDrawable(arrayOf(shadow, face)).apply {
+                    setLayerInset(0, 0, (1.1f * d).toInt(), 0, 0)
+                    setLayerInset(1, 0, 0, 0, (1.1f * d).toInt())
+                }
+            }
+            "BlurGlassLight" -> {
+                val shadow = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx + 0.3f * d
+                    setColor(Color.argb(46, 0, 0, 0))
+                }
+                val face = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx
+                    setColor(if (isAction) Color.argb(215, 255, 255, 255) else Color.argb(235, 255, 255, 255))
+                }
+                LayerDrawable(arrayOf(shadow, face)).apply {
+                    setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
+                    setLayerInset(1, 0, 0, 0, (1f * d).toInt())
+                }
+            }
             "BlurGlass" -> {
                 val shadow = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -838,6 +1092,7 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         val pressedColor = when (theme) {
+            "Light", "BlurGlassLight" -> Color.parseColor("#CFD4DE")
             "BlurGlass" -> Color.argb(152, 175, 178, 188)
             "Frost" -> Color.parseColor("#426C99")
             "Oled" -> Color.parseColor("#3A3A42")
@@ -855,8 +1110,27 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
+    private fun buildSolidDeckDrawable(topCornerPx: Float, topColor: Int, bottomColor: Int, rimColor: Int): Drawable {
+        val d = resources.displayMetrics.density
+        val rim = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(topCornerPx, topCornerPx, topCornerPx, topCornerPx, 0f, 0f, 0f, 0f)
+            setColor(rimColor)
+        }
+        val innerR = (topCornerPx - 1f * d).coerceAtLeast(1f)
+        val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topColor, bottomColor)).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(innerR, innerR, innerR, innerR, 0f, 0f, 0f, 0f)
+        }
+        return LayerDrawable(arrayOf(rim, body)).apply {
+            setLayerInset(1, 0, (1f * d).toInt().coerceAtLeast(1), 0, 0)
+        }
+    }
+
     private fun applyWindowThemeAndBlur() {
         val win = window?.window ?: return
+        val d = resources.displayMetrics.density
+        val topCornerPx = (if (FrostPrefs.isCupertinoVideoLayout(this)) 26f else 20f) * d
 
         WindowCompat.setDecorFitsSystemWindows(win, false)
         win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
@@ -870,37 +1144,77 @@ class FrostKeyboardService : InputMethodService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             win.isNavigationBarContrastEnforced = false
         }
+
+        // Flip system navigation pill color dark on Light Mode, light on Dark Mode
+        val isLight = FrostPrefs.isLightTheme(this)
+        WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = isLight
+
         win.decorView.setBackgroundColor(Color.TRANSPARENT)
         clearParentBackgrounds(rootView)
 
-        when (FrostPrefs.getThemeMode(this)) {
+        when (FrostPrefs.resolveEffectiveTheme(this)) {
             "BlurGlass" -> {
-                val blurRadius = FrostPrefs.getBlurRadius(this)
-                val tintPercent = FrostPrefs.getTintPercent(this)
-                val topCornerPx = 20f * resources.displayMetrics.density
                 val status = SamsungBlurHelper.applyGlassBlur(
                     context = this,
                     win = win,
                     targetView = rootView,
-                    blurRadius = blurRadius,
-                    tintPercent = tintPercent,
-                    topCornerPx = topCornerPx
+                    blurRadius = FrostPrefs.getBlurRadius(this),
+                    tintPercent = FrostPrefs.getTintPercent(this),
+                    topCornerPx = topCornerPx,
+                    isLight = false
                 )
                 FrostPrefs.setLastBlurStatus(this, status)
             }
+            "BlurGlassLight" -> {
+                val status = SamsungBlurHelper.applyGlassBlur(
+                    context = this,
+                    win = win,
+                    targetView = rootView,
+                    blurRadius = FrostPrefs.getBlurRadius(this),
+                    tintPercent = FrostPrefs.getTintPercent(this),
+                    topCornerPx = topCornerPx,
+                    isLight = true
+                )
+                FrostPrefs.setLastBlurStatus(this, status)
+            }
+            "Light" -> {
+                SamsungBlurHelper.clearAllBlur(win, rootView)
+                rootView.background = buildSolidDeckDrawable(
+                    topCornerPx = topCornerPx,
+                    topColor = Color.parseColor("#E3E6EC"),
+                    bottomColor = Color.parseColor("#DCE0E7"),
+                    rimColor = Color.parseColor("#F4F6FA")
+                )
+                FrostPrefs.setLastBlurStatus(this, "iOS Light Mode")
+            }
             "Oled" -> {
                 SamsungBlurHelper.clearAllBlur(win, rootView)
-                rootView.setBackgroundResource(R.drawable.bg_keyboard_oled)
+                rootView.background = buildSolidDeckDrawable(
+                    topCornerPx = topCornerPx,
+                    topColor = Color.BLACK,
+                    bottomColor = Color.BLACK,
+                    rimColor = Color.parseColor("#242428")
+                )
                 FrostPrefs.setLastBlurStatus(this, "OLED Pure Black Mode")
             }
             "Frost" -> {
                 SamsungBlurHelper.clearAllBlur(win, rootView)
-                rootView.setBackgroundResource(R.drawable.bg_keyboard_frost)
+                rootView.background = buildSolidDeckDrawable(
+                    topCornerPx = topCornerPx,
+                    topColor = Color.parseColor("#162538"),
+                    bottomColor = Color.parseColor("#0F1824"),
+                    rimColor = Color.parseColor("#3A638C")
+                )
                 FrostPrefs.setLastBlurStatus(this, "Frost Ice Theme")
             }
             else -> {
                 SamsungBlurHelper.clearAllBlur(win, rootView)
-                rootView.setBackgroundResource(R.drawable.bg_keyboard_solid)
+                rootView.background = buildSolidDeckDrawable(
+                    topCornerPx = topCornerPx,
+                    topColor = Color.parseColor("#212123"),
+                    bottomColor = Color.parseColor("#29292B"),
+                    rimColor = Color.parseColor("#3C3C40")
+                )
                 FrostPrefs.setLastBlurStatus(this, "Solid Matte Mode")
             }
         }
@@ -924,16 +1238,31 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
-    private fun showKeyPopup(anchor: View, label: String) {
+    private fun showKeyPopup(anchor: View, label: String, isEmoji: Boolean = false) {
         if (!FrostPrefs.isPopupsEnabled(this)) return
         if (!rootView.isAttachedToWindow) return
 
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
 
         val density = resources.displayMetrics.density
-        val popupW = (anchor.width * 1.48f).toInt().coerceAtLeast((44 * density).toInt())
-        val popupH = (54 * density).toInt()
+        val isCupertino = FrostPrefs.isCupertinoVideoLayout(this)
+        val popupW = if (isEmoji) {
+            (54 * density).toInt()
+        } else if (isCupertino) {
+            (anchor.width * 1.62f).toInt().coerceAtLeast((52 * density).toInt())
+        } else {
+            (anchor.width * 1.48f).toInt().coerceAtLeast((44 * density).toInt())
+        }
+        val popupH = if (isEmoji) {
+            (54 * density).toInt()
+        } else if (isCupertino) {
+            (62 * density).toInt()
+        } else {
+            (54 * density).toInt()
+        }
 
+        popupText.typeface = if (isEmoji) emojiTypeface else Typeface.create("sans-serif", Typeface.NORMAL)
+        popupText.textSize = if (isEmoji) 32f else (if (isCupertino) 30f else 27f)
         popupText.text = label
         popupWindow.width = popupW
         popupWindow.height = popupH
@@ -944,7 +1273,11 @@ class FrostKeyboardService : InputMethodService() {
         val margin = (4 * density).toInt()
         val rawX = loc[0] + (anchor.width - popupW) / 2
         val clampedX = rawX.coerceIn(margin, (rootView.width - popupW - margin).coerceAtLeast(margin))
-        val targetY = (loc[1] - popupH + (4 * density).toInt()).coerceAtLeast(margin)
+        val targetY = if (isEmoji) {
+            (loc[1] - (10 * density).toInt()).coerceAtLeast(margin)
+        } else {
+            (loc[1] - popupH + (4 * density).toInt()).coerceAtLeast(margin)
+        }
 
         if (popupWindow.isShowing) {
             popupWindow.update(clampedX, targetY, popupW, popupH)
@@ -974,12 +1307,14 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     private fun setupSuggestionClicks() {
-        sugViews.forEach { tv ->
-            tv.setOnClickListener {
-                val chosen = tv.text.toString()
-                if (chosen.isBlank()) return@setOnClickListener
-                performFeedback(it, KeySoundType.MODIFIER)
+        sugSlots.forEach { slot ->
+            slot.container.setOnClickListener { v ->
+                val rawLabel = slot.currentText
+                if (rawLabel.isBlank()) return@setOnClickListener
+                performFeedback(v, KeySoundType.MODIFIER)
 
+                // Strip curly quotes if user tapped slot 1 (“word”)
+                val chosen = rawLabel.removePrefix("\u201C").removeSuffix("\u201D")
                 val ic = currentInputConnection ?: return@setOnClickListener
                 val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
                 val partial = predictor.extractCurrentWord(before)
@@ -989,6 +1324,11 @@ class FrostKeyboardService : InputMethodService() {
                 }
                 ic.commitText("$chosen ", 1)
                 if (!chosen.contains(" ")) predictor.learn(chosen)
+
+                // Subtle iOS tap confirmation pulse
+                v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(45L).withEndAction {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(70L).start()
+                }.start()
 
                 if (isShifted && !isCapsLock) {
                     isShifted = false
@@ -1050,7 +1390,6 @@ class FrostKeyboardService : InputMethodService() {
             commitCharacter(".")
         }
 
-        // Spacebar: Tap, Double-Tap Period, Swipe Cursor Control, Long-Press Language Cycle!
         val swipeStepPx = 14f * resources.displayMetrics.density
         var lastTrackX = 0f
         var didSwipeCursor = false
@@ -1058,8 +1397,7 @@ class FrostKeyboardService : InputMethodService() {
         val longPressLangRunnable = Runnable {
             if (!didSwipeCursor && FrostPrefs.getActiveLanguages(this).size > 1) {
                 didLongPressLang = true
-                val nextLang = FrostPrefs.cycleLanguage(this)
-                txtSpaceLang.text = nextLang
+                FrostPrefs.cycleLanguage(this)
                 performFeedback(btnSpace, KeySoundType.MODIFIER)
                 buildKeyRows()
                 applySizingAndAppearance()
@@ -1132,7 +1470,7 @@ class FrostKeyboardService : InputMethodService() {
             updateSuggestions()
         }
 
-        rootView.findViewById<ImageButton>(R.id.btnEmoji).setOnClickListener {
+        btnEmoji.setOnClickListener {
             performFeedback(it, KeySoundType.MODIFIER)
             toggleEmojiDrawer(!isEmojiOpen)
         }
@@ -1146,7 +1484,6 @@ class FrostKeyboardService : InputMethodService() {
     private fun triggerVoiceInput() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         if (FrostPrefs.isVoiceDirectMode(this)) {
-            // Try switching directly to an enabled Voice Input IME subtype (e.g., Google Voice Typing)
             val enabledImis = imm.enabledInputMethodList
             for (imi in enabledImis) {
                 val subtypes = imm.getEnabledInputMethodSubtypeList(imi, true)
@@ -1196,7 +1533,6 @@ class FrostKeyboardService : InputMethodService() {
 
         val typedWord = predictor.extractCurrentWord(before)
         if (typedWord.isNotEmpty()) {
-            // Auto-expand matching snippet on space if enabled!
             if (FrostPrefs.isSnippetsAutoExpand(this)) {
                 val expansion = predictor.findExactSnippet(typedWord)
                 if (expansion != null) {
@@ -1265,7 +1601,8 @@ class FrostKeyboardService : InputMethodService() {
         val d = resources.displayMetrics.density
         val marginPx = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
         val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
-        val theme = FrostPrefs.getThemeMode(this)
+        val theme = FrostPrefs.resolveEffectiveTheme(this)
+        val fgColor = if (FrostPrefs.isLightTheme(this)) Color.parseColor("#141518") else Color.WHITE
 
         numberRowKeys.forEach { num ->
             val tv = TextView(this).apply {
@@ -1273,7 +1610,7 @@ class FrostKeyboardService : InputMethodService() {
                 textSize = 17.5f
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
-                setTextColor(Color.WHITE)
+                setTextColor(fgColor)
                 gravity = Gravity.CENTER
                 background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
                 isClickable = true
@@ -1320,9 +1657,10 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     private fun buildKeyRows() {
+        val isCupertino = FrostPrefs.isCupertinoVideoLayout(this)
         val rows = when (mode) {
             KeyboardMode.ALPHA -> getAlphaRowsForLanguage()
-            KeyboardMode.SYMBOLS_1 -> symbolRows1
+            KeyboardMode.SYMBOLS_1 -> if (isCupertino) cupertinoSymbolRows1 else symbolRows1
             KeyboardMode.SYMBOLS_2 -> symbolRows2
         }
         val d = resources.displayMetrics.density
@@ -1342,7 +1680,8 @@ class FrostKeyboardService : InputMethodService() {
         val d = resources.displayMetrics.density
         val marginPx = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
         val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
-        val theme = FrostPrefs.getThemeMode(this)
+        val theme = FrostPrefs.resolveEffectiveTheme(this)
+        val fgColor = if (FrostPrefs.isLightTheme(this)) Color.parseColor("#141518") else Color.WHITE
 
         keys.forEach { rawLabel ->
             val keyView = TextView(this).apply {
@@ -1350,7 +1689,7 @@ class FrostKeyboardService : InputMethodService() {
                 textSize = FrostPrefs.getKeyFontSp(this@FrostKeyboardService).toFloat()
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
-                setTextColor(Color.WHITE)
+                setTextColor(fgColor)
                 gravity = Gravity.CENTER
                 background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
                 isClickable = true
@@ -1405,6 +1744,7 @@ class FrostKeyboardService : InputMethodService() {
 
     private fun refreshKeyLabels() {
         val baseSp = FrostPrefs.getKeyFontSp(this).toFloat()
+        val iconTint = if (FrostPrefs.isLightTheme(this)) Color.parseColor("#1C1D22") else Color.WHITE
         when (mode) {
             KeyboardMode.ALPHA -> {
                 imgShift.visibility = View.VISIBLE
@@ -1416,6 +1756,7 @@ class FrostKeyboardService : InputMethodService() {
                         else -> R.drawable.ic_shift
                     }
                 )
+                imgShift.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN)
                 val upper = isShifted || isCapsLock
                 letterKeys.forEach { tv ->
                     val current = tv.text.toString()
@@ -1469,14 +1810,14 @@ class FrostKeyboardService : InputMethodService() {
         suggestRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable { runSuggestionUpdate() }
         suggestRunnable = r
-        mainHandler.postDelayed(r, 45L)
+        mainHandler.postDelayed(r, 38L)
     }
 
     private fun runSuggestionUpdate() {
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: ""
-        val suggestions = predictor.getSuggestions(before)
-        sugViews.forEachIndexed { idx, tv ->
-            tv.text = suggestions.getOrElse(idx) { "" }
+        val res = predictor.getSuggestionResult(before)
+        sugSlots.forEachIndexed { idx, slot ->
+            slot.setTextAnimated(res.items.getOrElse(idx) { "" })
         }
     }
 
@@ -1486,13 +1827,36 @@ class FrostKeyboardService : InputMethodService() {
             toggleEmojiDrawer(false)
         }
 
+        btnEmojiMic.setOnClickListener {
+            performFeedback(it, KeySoundType.MODIFIER)
+            triggerVoiceInput()
+        }
+
         attachBackspaceTouch(btnEmojiBackspace)
+
+        // Search Emoji bar toggles quick keyword chips
+        emojiSearchBar.setOnClickListener {
+            performFeedback(it, KeySoundType.MODIFIER)
+            val showChips = emojiQuickSearchRow.visibility != View.VISIBLE
+            emojiQuickSearchRow.visibility = if (showChips) View.VISIBLE else View.GONE
+            if (showChips) refreshEmojiSearchChips()
+        }
+
+        btnClearEmojiSearch.setOnClickListener {
+            performFeedback(it, KeySoundType.DELETE)
+            activeEmojiFilterName = null
+            activeEmojiFilterList = null
+            tvEmojiSearchHint.text = "Search Emoji"
+            btnClearEmojiSearch.visibility = View.GONE
+            emojiQuickSearchRow.visibility = View.GONE
+            refreshEmojiCategory()
+        }
 
         emojiCategoryTabs.removeAllViews()
         EmojiData.categories.forEachIndexed { index, category ->
             val tab = TextView(this).apply {
                 text = category.icon
-                textSize = 18f
+                textSize = 15.5f
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
                     0,
@@ -1501,6 +1865,10 @@ class FrostKeyboardService : InputMethodService() {
                 )
                 setOnClickListener {
                     performFeedback(it, KeySoundType.MODIFIER)
+                    activeEmojiFilterName = null
+                    activeEmojiFilterList = null
+                    tvEmojiSearchHint.text = "Search Emoji"
+                    btnClearEmojiSearch.visibility = View.GONE
                     selectedEmojiTab = index
                     refreshEmojiCategory()
                 }
@@ -1508,48 +1876,139 @@ class FrostKeyboardService : InputMethodService() {
             emojiCategoryTabs.addView(tab)
         }
 
+        refreshEmojiSearchChips()
         refreshEmojiCategory()
+    }
+
+    private fun refreshEmojiSearchChips() {
+        emojiSearchChips.removeAllViews()
+        val d = resources.displayMetrics.density
+        val isLight = FrostPrefs.isLightTheme(this)
+        EmojiData.quickSearchFilters.forEach { (name, list) ->
+            val selected = activeEmojiFilterName == name
+            val chip = TextView(this).apply {
+                text = "${list.first()} $name"
+                textSize = 12.5f
+                setTextColor(
+                    when {
+                        selected -> Color.WHITE
+                        isLight -> Color.parseColor("#24262C")
+                        else -> Color.parseColor("#E4E4EC")
+                    }
+                )
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 14f * d
+                    setColor(
+                        when {
+                            selected -> Color.parseColor("#2B7CF6")
+                            isLight -> Color.WHITE
+                            else -> Color.parseColor("#383940")
+                        }
+                    )
+                }
+                setPadding((10 * d).toInt(), (4 * d).toInt(), (10 * d).toInt(), (4 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = (6 * d).toInt()
+                }
+                setOnClickListener {
+                    performFeedback(it, KeySoundType.MODIFIER)
+                    activeEmojiFilterName = name
+                    activeEmojiFilterList = list
+                    tvEmojiSearchHint.text = "Filter: $name"
+                    btnClearEmojiSearch.visibility = View.VISIBLE
+                    refreshEmojiSearchChips()
+                    refreshEmojiCategory()
+                }
+            }
+            emojiSearchChips.addView(chip)
+        }
     }
 
     private fun toggleEmojiDrawer(open: Boolean) {
         isEmojiOpen = open
         dismissPopupImmediately()
+        suggestionBar.visibility = if (open) View.GONE else View.VISIBLE
         mainKeysContainer.visibility = if (open) View.GONE else View.VISIBLE
         emojiDrawerContainer.visibility = if (open) View.VISIBLE else View.GONE
         if (open) {
+            ensureEmojiFontLoaded()
+            refreshEmojiSearchChips()
             refreshEmojiCategory()
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun refreshEmojiCategory() {
+        val isLight = FrostPrefs.isLightTheme(this)
+        val activeTabBg = if (isLight) R.drawable.bg_emoji_tab_active_light else R.drawable.bg_emoji_tab_active
+        val activeTabColor = if (isLight) Color.parseColor("#141518") else Color.WHITE
+        val inactiveTabColor = if (isLight) Color.parseColor("#7D828C") else Color.parseColor("#8A8D96")
+
         for (i in 0 until emojiCategoryTabs.childCount) {
-            val child = emojiCategoryTabs.getChildAt(i)
-            child.setBackgroundResource(if (i == selectedEmojiTab) R.drawable.bg_emoji_tab_active else 0)
+            val child = emojiCategoryTabs.getChildAt(i) as? TextView ?: continue
+            val isSel = activeEmojiFilterList == null && i == selectedEmojiTab
+            child.setBackgroundResource(if (isSel) activeTabBg else 0)
+            child.setTextColor(if (isSel) activeTabColor else inactiveTabColor)
         }
 
-        val emojis = if (selectedEmojiTab == 0) {
-            FrostPrefs.getRecentEmojis(this)
-        } else {
-            EmojiData.categories[selectedEmojiTab].emojis
+        val emojis = when {
+            activeEmojiFilterList != null -> {
+                tvEmojiCategoryTitle.text = "Search results · ${activeEmojiFilterName ?: ""}"
+                activeEmojiFilterList!!
+            }
+            selectedEmojiTab == 0 -> {
+                tvEmojiCategoryTitle.text = EmojiData.categories[0].title
+                FrostPrefs.getRecentEmojis(this)
+            }
+            else -> {
+                val cat = EmojiData.categories[selectedEmojiTab]
+                tvEmojiCategoryTitle.text = cat.title
+                cat.emojis
+            }
         }
 
+        val tf = emojiTypeface
         emojiGrid.adapter = object : BaseAdapter() {
             override fun getCount(): Int = emojis.size
             override fun getItem(position: Int): Any = emojis[position]
             override fun getItemId(position: Int): Long = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
                 val tv = (convertView as? TextView) ?: TextView(this@FrostKeyboardService).apply {
-                    textSize = 24f
+                    textSize = 26f
                     gravity = Gravity.CENTER
-                    setPadding(0, 10, 0, 10)
-                    setBackgroundResource(android.R.drawable.list_selector_background)
+                    setPadding(0, 8, 0, 8)
                 }
                 val emoji = emojis[position]
+                tv.typeface = tf
                 tv.text = emoji
-                tv.setOnClickListener {
-                    performFeedback(it, KeySoundType.LETTER)
-                    currentInputConnection?.commitText(emoji, 1)
-                    FrostPrefs.addRecentEmoji(this@FrostKeyboardService, emoji)
+
+                // Touch preview bubble matching video_1.mp4 (00:18 & 00:21)!
+                tv.setOnTouchListener { v, event ->
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> {
+                            showKeyPopup(v, emoji, isEmoji = true)
+                            v.animate().scaleX(1.16f).scaleY(1.16f).setDuration(60L).start()
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            v.animate().scaleX(1f).scaleY(1f).setDuration(75L).start()
+                            hideKeyPopupDelayed()
+                            performFeedback(v, KeySoundType.LETTER)
+                            currentInputConnection?.commitText(emoji, 1)
+                            FrostPrefs.addRecentEmoji(this@FrostKeyboardService, emoji)
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            v.animate().scaleX(1f).scaleY(1f).setDuration(60L).start()
+                            dismissPopupImmediately()
+                            true
+                        }
+                        else -> false
+                    }
                 }
                 return tv
             }

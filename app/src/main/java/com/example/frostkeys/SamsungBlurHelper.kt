@@ -60,12 +60,27 @@ object SamsungBlurHelper {
         targetView: View,
         blurRadius: Int,
         tintPercent: Int,
-        topCornerPx: Float
+        topCornerPx: Float,
+        isLight: Boolean = false
     ): String {
         ensureHiddenApiExemption()
 
         val tintAlpha = ((tintPercent / 100f) * 255f).toInt().coerceIn(55, 238)
-        val tintColor = Color.argb(tintAlpha, 22, 23, 27)
+        val tintColor = if (isLight) {
+            Color.argb(tintAlpha, 236, 239, 245)
+        } else {
+            Color.argb(tintAlpha, 22, 23, 27)
+        }
+
+        val rimDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(topCornerPx, topCornerPx, topCornerPx, topCornerPx, 0f, 0f, 0f, 0f)
+            setColor(Color.TRANSPARENT)
+            setStroke(
+                (1f * context.resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                if (isLight) Color.argb(140, 255, 255, 255) else Color.argb(72, 255, 255, 255)
+            )
+        }
 
         if (tryApplySamsungSemBlur(targetView, blurRadius, tintColor, topCornerPx)) {
             if (win != null) {
@@ -79,8 +94,8 @@ object SamsungBlurHelper {
                 }
                 win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             }
-            targetView.setBackgroundResource(R.drawable.bg_keyboard_glass_rim)
-            return "Active: Samsung One UI Native Blur (SemBlurInfo)"
+            targetView.background = rimDrawable
+            return if (isLight) "Active: Samsung One UI Light Glass Blur" else "Active: Samsung One UI Native Blur (SemBlurInfo)"
         }
 
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
@@ -108,25 +123,33 @@ object SamsungBlurHelper {
                 }
             } catch (_: Throwable) {
             }
-            targetView.setBackgroundResource(R.drawable.bg_keyboard_glass_rim)
-            return "Active: Android Window Blur"
+            targetView.background = rimDrawable
+            return if (isLight) "Active: Android Light Window Blur" else "Active: Android Window Blur"
         }
 
         clearAllBlur(win, targetView)
-        val safeAlpha = ((tintPercent.coerceAtLeast(72) / 100f) * 255f).toInt().coerceIn(180, 245)
-        val fallbackBg = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
+        val safeAlpha = ((tintPercent.coerceAtLeast(78) / 100f) * 255f).toInt().coerceIn(195, 248)
+        val fallbackColors = if (isLight) {
+            intArrayOf(
+                Color.argb(safeAlpha, 232, 235, 241),
+                Color.argb((safeAlpha + 8).coerceAtMost(250), 220, 224, 232)
+            )
+        } else {
             intArrayOf(
                 Color.argb(safeAlpha, 34, 35, 40),
                 Color.argb((safeAlpha + 12).coerceAtMost(248), 24, 25, 29)
             )
-        ).apply {
+        }
+        val fallbackBg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, fallbackColors).apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadii = floatArrayOf(topCornerPx, topCornerPx, topCornerPx, topCornerPx, 0f, 0f, 0f, 0f)
-            setStroke((1f * context.resources.displayMetrics.density).toInt().coerceAtLeast(1), Color.argb(65, 255, 255, 255))
+            setStroke(
+                (1f * context.resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                if (isLight) Color.argb(180, 255, 255, 255) else Color.argb(65, 255, 255, 255)
+            )
         }
         targetView.background = fallbackBg
-        return "System blur blocked (Power Saving / Device limit) — Frosted tint active"
+        return "System blur blocked — Frosted tint active"
     }
 
     private fun tryApplySamsungSemBlur(

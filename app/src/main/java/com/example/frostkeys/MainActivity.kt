@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
         val activeLangCount = FrostPrefs.getActiveLanguages(this).size
         valLanguages.text = "$activeLangCount active"
 
-        valLayoutInput.text = FrostPrefs.getLayoutStyle(this)
+        valLayoutInput.text = FrostPrefs.getLayoutDisplayLabel(this)
         valLayoutEditor.text = "${FrostPrefs.getKeyHeightDp(this)}dp"
         valTypingWriting.text = if (FrostPrefs.isOtpEnabled(this)) "OTP On" else "Standard"
         valAppearance.text = FrostPrefs.getThemeDisplayLabel(this)

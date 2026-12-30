@@ -26,6 +26,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Bundle iOS Color Emoji Font (CBDT/CBLC)
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          curl -fSL --retry 2 --max-time 90 \
+            -o app/src/main/assets/fonts/AppleColorEmoji.ttf \
+            https://github.com/samuelngs/apple-emoji-linux/releases/latest/download/AppleColorEmoji.ttf \
+            || rm -f app/src/main/assets/fonts/AppleColorEmoji.ttf
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 

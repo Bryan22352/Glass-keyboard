@@ -59,8 +59,26 @@ class SettingsDetailActivity : AppCompatActivity() {
                 FrostPrefs.setSoundEnabled(this, true)
                 Toast.makeText(this, "Custom iOS sound imported!", Toast.LENGTH_SHORT).show()
                 renderCurrentPage()
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 Toast.makeText(this, "Could not import sound file", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private val importEmojiFontLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val uri = res.data?.data ?: return@registerForActivityResult
+            try {
+                val dest = File(filesDir, "custom_ios_emoji.ttf")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                FrostPrefs.setCustomEmojiFontPath(this, dest.absolutePath)
+                FrostPrefs.setIosEmojiEnabled(this, true)
+                Toast.makeText(this, "Custom iOS Emoji font loaded!", Toast.LENGTH_SHORT).show()
+                renderCurrentPage()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not import font file", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -169,14 +187,15 @@ class SettingsDetailActivity : AppCompatActivity() {
         addHintText("Tip: When 2 or more languages are enabled, long-press the Spacebar to switch instantly.")
     }
 
-    // --- 2. LAYOUT & INPUT ---
+    // --- 2. LAYOUT & INPUT (Includes optional Cupertino Video Layout — NOT default!) ---
     private fun buildLayoutInputPage() {
         tvDetailTitle.text = "Layout & Input"
-        addSectionLabel("PRESET STYLE")
+        addSectionLabel("KEYBOARD LAYOUT STYLE")
         val presetCard = addGroupCard()
         val curStyle = FrostPrefs.getLayoutStyle(this)
         val presets = listOf(
-            "iOS" to "iOS Classic (Clean 4-row)",
+            "iOS" to "iOS Classic (Default · Squary Keys)",
+            "Cupertino" to "Cupertino (Video Layout · Pill Keys & Wide Symbols)",
             "Compact" to "Compact (Shorter keys)",
             "NumberRow" to "Full Productivity (Number Row + , .)"
         )
@@ -187,6 +206,7 @@ class SettingsDetailActivity : AppCompatActivity() {
                 renderCurrentPage()
             }
         }
+        addHintText("Cupertino switches to pill-rounded keys, centered 'English (US)' spacebar, large rounded popups, outlined emoji icon, and the 10-key symbol row shown in the video.")
 
         addSectionLabel("INPUT OPTIONS")
         val optCard = addGroupCard()
@@ -217,7 +237,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             FrostPrefs.setKeyHeightDp(this, it)
         }
         addDivider(card)
-        addSliderRow(card, "Key Corner Roundness", FrostPrefs.getKeyRadiusDp(this), 2, 14, "dp") {
+        addSliderRow(card, "Key Corner Roundness", FrostPrefs.getKeyRadiusDp(this), 2, 16, "dp") {
             FrostPrefs.setKeyRadiusDp(this, it)
         }
         addDivider(card)
@@ -279,7 +299,7 @@ class SettingsDetailActivity : AppCompatActivity() {
 
         addSectionLabel("SMART TYPING")
         val typeCard = addGroupCard()
-        addSwitchRow(typeCard, "Live Word Predictions", FrostPrefs.isPredictionsEnabled(this)) {
+        addSwitchRow(typeCard, "Live Word Predictions (Animated Bar)", FrostPrefs.isPredictionsEnabled(this)) {
             FrostPrefs.setPredictionsEnabled(this, it)
         }
         addDivider(typeCard)
@@ -292,15 +312,18 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 5. APPEARANCE (THEMES + ONE UI 8 BLUR GLASS) ---
+    // --- 5. APPEARANCE (LIGHT MODE, AUTO, DARK, BLUR GLASS + iOS EMOJI FONT) ---
     private fun buildAppearancePage() {
         tvDetailTitle.text = "Appearance"
         addSectionLabel("KEYBOARD THEME")
         val themeCard = addGroupCard()
         val cur = FrostPrefs.getThemeMode(this)
         val themes = listOf(
-            "Solid" to "Solid Matte (Zero Transparency)",
-            "BlurGlass" to "Blur Glass (One UI 8 / Liquid Blur)",
+            "Solid" to "Solid Matte Dark (Default)",
+            "Light" to "Light Mode (iOS Light · White Keys)",
+            "Auto" to "Auto (Follow System Dark / Light)",
+            "BlurGlass" to "Blur Glass Dark (One UI 8 Blur)",
+            "BlurGlassLight" to "Blur Glass Light (One UI 8 Light Blur)",
             "Oled" to "OLED Pure Black",
             "Frost" to "Frost Ice Blue"
         )
@@ -312,6 +335,34 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
         }
 
+        addSectionLabel("iOS EMOJIS")
+        val emojiCard = addGroupCard()
+        val bundledAvailable = try {
+            assets.list("fonts")?.contains("AppleColorEmoji.ttf") == true
+        } catch (_: Exception) {
+            false
+        }
+        val customFontExists = FrostPrefs.getCustomEmojiFontPath(this).let { it.isNotBlank() && File(it).exists() }
+        val emojiStatus = when {
+            !FrostPrefs.isIosEmojiEnabled(this) -> "System Emojis"
+            customFontExists -> "Custom Imported iOS Emoji Font ✓"
+            bundledAvailable -> "Bundled AppleColorEmoji.ttf Active ✓"
+            else -> "System fallback (Import .ttf below)"
+        }
+        addInfoRow(emojiCard, "Active Emoji Font", emojiStatus)
+        addDivider(emojiCard)
+        addSwitchRow(emojiCard, "Use iOS Color Emojis in Picker", FrostPrefs.isIosEmojiEnabled(this)) {
+            FrostPrefs.setIosEmojiEnabled(this, it)
+            renderCurrentPage()
+        }
+        addActionButton("Import Custom Emoji Font (.ttf)", isFrost = true) {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            importEmojiFontLauncher.launch(intent)
+        }
+
         addSectionLabel("BLUR GLASS CONTROLS")
         val blurCard = addGroupCard()
         addInfoRow(blurCard, "Blur Engine Status", FrostPrefs.getLastBlurStatus(this))
@@ -320,13 +371,12 @@ class SettingsDetailActivity : AppCompatActivity() {
             FrostPrefs.setBlurRadius(this, it)
         }
         addDivider(blurCard)
-        addSliderRow(blurCard, "Glass Dark Tint", FrostPrefs.getTintPercent(this), 25, 92, "%") {
+        addSliderRow(blurCard, "Glass Tint Opacity", FrostPrefs.getTintPercent(this), 25, 92, "%") {
             FrostPrefs.setTintPercent(this, it)
         }
-        addHintText("On Samsung One UI 8, Blur Glass uses native SemBlurInfo. Make sure Power Saving and 'Reduce transparency and blur' are turned OFF.")
     }
 
-    // --- 6. SOUND & VIBRATION (DRY PERCUSSIVE iOS CLICKS + CUSTOM AUDIO IMPORT) ---
+    // --- 6. SOUND & VIBRATION ---
     private fun buildSoundPage() {
         tvDetailTitle.text = "Sound & Vibration"
         addSectionLabel("SOUND ENGINE")
@@ -420,7 +470,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         addSwitchRow(card, "Direct Switch to Google Voice Typing", FrostPrefs.isVoiceDirectMode(this)) {
             FrostPrefs.setVoiceDirectMode(this, it)
         }
-        addHintText("When Direct Switch is on, tapping the mic icon switches directly to your phone's enabled Voice Typing engine (falls back to keyboard picker if none is enabled).")
+        addHintText("When Direct Switch is on, tapping the mic icon switches directly to your phone's enabled Voice Typing engine.")
     }
 
     // --- 8. CLIPBOARD ---

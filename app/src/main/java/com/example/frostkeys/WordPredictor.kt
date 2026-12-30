@@ -4,6 +4,12 @@ import android.content.Context
 
 class WordPredictor(private val context: Context) {
 
+    data class SuggestionResult(
+        val items: List<String>,
+        val isTypingWord: Boolean,
+        val rawTypedWord: String
+    )
+
     private val defaultStart = listOf("I", "The", "I'm")
 
     private val baseDictionary: List<String> = (
@@ -95,7 +101,7 @@ class WordPredictor(private val context: Context) {
         "what whatever when where whether which while white who whole whom whose why wide wife will " +
         "win wind window wish with within without woman wonder word work worker world worry would " +
         "write writer wrong yard yeah year yes yet young your yourself bro dude bhai yaar awesome " +
-        "congrats birthday party frost keys"
+        "congrats birthday party frost keys star cupertino"
     ).split(" ").distinct()
 
     private val nextWordMap: Map<String, List<String>> = mapOf(
@@ -142,70 +148,74 @@ class WordPredictor(private val context: Context) {
         return snippets[word.lowercase()] ?: snippets[word]
     }
 
-    fun getSuggestions(textBeforeCursor: String): List<String> {
-        if (!FrostPrefs.isPredictionsEnabled(context)) return listOf("", "", "")
-        if (textBeforeCursor.isBlank()) return defaultStart
+    fun getSuggestionResult(textBeforeCursor: String): SuggestionResult {
+        if (!FrostPrefs.isPredictionsEnabled(context)) {
+            return SuggestionResult(listOf("", "", ""), false, "")
+        }
+        if (textBeforeCursor.isBlank()) {
+            return SuggestionResult(defaultStart, false, "")
+        }
 
         val lastChar = textBeforeCursor.last()
         if (lastChar.isWhitespace() || lastChar in listOf('.', '!', '?', ',', ';', ':')) {
             val prevWord = extractLastWord(textBeforeCursor.trimEnd { !it.isLetter() && it != '\'' })
             if (prevWord.isNotEmpty()) {
                 val mapped = nextWordMap[prevWord.lowercase()]
-                if (mapped != null) return mapped
+                if (mapped != null) return SuggestionResult(mapped, false, "")
             }
-            return defaultStart
+            return SuggestionResult(defaultStart, false, "")
         }
 
         val currentPrefix = extractLastWord(textBeforeCursor)
-        if (currentPrefix.isEmpty()) return defaultStart
+        if (currentPrefix.isEmpty()) return SuggestionResult(defaultStart, false, "")
 
         val lowerPrefix = currentPrefix.lowercase()
         val isCapitalized = currentPrefix[0].isUpperCase()
         val isAllCaps = currentPrefix.length > 1 && currentPrefix.all { !it.isLetter() || it.isUpperCase() }
 
-        val matches = LinkedHashSet<String>()
+        val predictions = LinkedHashSet<String>()
 
-        // 0. Exact snippet match goes first!
+        // Snippets first
         val snippets = FrostPrefs.getSnippets(context)
-        snippets[lowerPrefix]?.let { matches.add(it) }
+        snippets[lowerPrefix]?.let { predictions.add(it) }
         snippets.entries.asSequence()
             .filter { it.key.lowercase().startsWith(lowerPrefix) && it.key.lowercase() != lowerPrefix }
             .take(1)
-            .forEach { matches.add(it.value) }
+            .forEach { predictions.add(it.value) }
 
-        // 1. Learned words
+        // Learned words
         FrostPrefs.getLearnedWords(context).asSequence()
             .filter { it.lowercase().startsWith(lowerPrefix) && it.lowercase() != lowerPrefix }
             .sortedBy { it.length }
             .take(2)
-            .forEach { matches.add(formatCase(it, isCapitalized, isAllCaps)) }
+            .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
 
-        // 2. Prefix matches from dictionary
+        // Dictionary prefix matches (excluding exact prefix duplicate so slot 1 shows quoted typed word, slots 2 & 3 show real completions!)
         baseDictionary.asSequence()
-            .filter { it.lowercase().startsWith(lowerPrefix) }
-            .take(6)
-            .forEach { matches.add(formatCase(it, isCapitalized, isAllCaps)) }
+            .filter { it.lowercase().startsWith(lowerPrefix) && it.lowercase() != lowerPrefix }
+            .take(5)
+            .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
 
-        // 3. Single-char typo match
-        if (matches.size < 3 && lowerPrefix.length >= 2) {
+        // Single-char typo fallback
+        if (predictions.size < 2 && lowerPrefix.length >= 2) {
             baseDictionary.asSequence()
                 .filter {
                     val lw = it.lowercase()
-                    lw.length in (lowerPrefix.length - 1)..(lowerPrefix.length + 2) &&
+                    lw != lowerPrefix &&
+                        lw.length in (lowerPrefix.length - 1)..(lowerPrefix.length + 2) &&
                         lw.startsWith(lowerPrefix[0]) &&
                         editDistance(lw, lowerPrefix) <= 1
                 }
                 .take(3)
-                .forEach { matches.add(formatCase(it, isCapitalized, isAllCaps)) }
+                .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
         }
 
-        val result = matches.toMutableList()
-        if (result.isEmpty()) result.add(currentPrefix)
-        while (result.size < 3) {
-            val filler = defaultStart[result.size % defaultStart.size]
-            if (!result.contains(filler)) result.add(filler) else result.add("")
-        }
-        return result.take(3)
+        // Slot 1 is curly-quoted typed word (just like video_1.mp4: “hehe”, “h”), Slots 2 & 3 are top predictions
+        val predList = predictions.toList()
+        val slot1 = "\u201C$currentPrefix\u201D"
+        val slot2 = predList.getOrElse(0) { "" }
+        val slot3 = predList.getOrElse(1) { "" }
+        return SuggestionResult(listOf(slot1, slot2, slot3), true, currentPrefix)
     }
 
     fun extractCurrentWord(textBeforeCursor: String): String {

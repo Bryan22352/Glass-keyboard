@@ -1,6 +1,7 @@
 package com.example.frostkeys
 
 import android.content.Context
+import android.content.res.Configuration
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -8,11 +9,11 @@ object FrostPrefs {
     private const val PREF_NAME = "frost_keys_prefs"
 
     // Languages
-    private const val KEY_ACTIVE_LANGS = "active_languages" // comma separated: EN,ES,FR,DE,HI
+    private const val KEY_ACTIVE_LANGS = "active_languages"
     private const val KEY_CURRENT_LANG = "current_language"
 
     // Layout & Input
-    private const val KEY_LAYOUT_STYLE = "layout_style" // iOS, Compact, NumberRow
+    private const val KEY_LAYOUT_STYLE = "layout_style" // iOS (default), Cupertino (video), Compact, NumberRow
     private const val KEY_NUMBER_ROW = "show_number_row"
     private const val KEY_COMMA_PERIOD = "show_comma_period"
     private const val KEY_DOUBLE_SPACE_PERIOD = "double_space_period"
@@ -37,15 +38,17 @@ object FrostPrefs {
     private const val KEY_LATEST_OTP = "latest_otp_code"
     private const val KEY_LATEST_OTP_TS = "latest_otp_timestamp"
 
-    // Appearance & Blur
-    private const val KEY_THEME_MODE = "theme_mode" // Solid, BlurGlass, Oled, Frost
+    // Appearance, Light Mode, Blur & iOS Emojis
+    private const val KEY_THEME_MODE = "theme_mode" // Solid, Light, Auto, BlurGlass, BlurGlassLight, Oled, Frost
     private const val KEY_BLUR_RADIUS = "blur_radius"
     private const val KEY_TINT_PERCENT = "tint_percent"
     private const val KEY_LAST_BLUR_STATUS = "last_blur_status"
+    private const val KEY_IOS_EMOJI_ENABLED = "ios_emoji_enabled"
+    private const val KEY_CUSTOM_EMOJI_FONT = "custom_emoji_font_path"
 
     // Sound & Vibration
     private const val KEY_SOUND_ENABLED = "sound_enabled"
-    private const val KEY_SOUND_PACK = "sound_pack" // ios, soft, mech, custom
+    private const val KEY_SOUND_PACK = "sound_pack"
     private const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
     private const val KEY_SOUND_VOL = "sound_volume"
     private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
@@ -89,6 +92,14 @@ object FrostPrefs {
         return if (cur in active) cur else active.first()
     }
 
+    fun getCurrentLanguageFullName(context: Context): String = when (getCurrentLanguage(context)) {
+        "HI" -> "हिन्दी"
+        "ES" -> "Español"
+        "FR" -> "Français"
+        "DE" -> "Deutsch"
+        else -> "English (US)"
+    }
+
     fun setCurrentLanguage(context: Context, lang: String) =
         prefs(context).edit().putString(KEY_CURRENT_LANG, lang).apply()
 
@@ -101,8 +112,18 @@ object FrostPrefs {
         return next
     }
 
-    // --- Layout & Input ---
+    // --- Layout & Input (Default remains "iOS", optional "Cupertino" matches video_1.mp4!) ---
     fun getLayoutStyle(context: Context): String = prefs(context).getString(KEY_LAYOUT_STYLE, "iOS") ?: "iOS"
+
+    fun isCupertinoVideoLayout(context: Context): Boolean = getLayoutStyle(context) == "Cupertino"
+
+    fun getLayoutDisplayLabel(context: Context): String = when (getLayoutStyle(context)) {
+        "Cupertino" -> "Cupertino"
+        "Compact" -> "Compact"
+        "NumberRow" -> "Number Row"
+        else -> "iOS"
+    }
+
     fun setLayoutStyle(context: Context, style: String) {
         prefs(context).edit().putString(KEY_LAYOUT_STYLE, style).apply()
         when (style) {
@@ -111,18 +132,36 @@ object FrostPrefs {
                 setShowCommaPeriod(context, false)
                 setKeyHeightDp(context, 42)
                 setKeyRadiusDp(context, 7)
+                setKeyGapHDp(context, 3.0f)
+                setRowGapVDp(context, 9)
+                setKeyFontSp(context, 21)
+            }
+            "Cupertino" -> {
+                setShowNumberRow(context, false)
+                setShowCommaPeriod(context, false)
+                setKeyHeightDp(context, 44)
+                setKeyRadiusDp(context, 11)
+                setKeyGapHDp(context, 2.5f)
+                setRowGapVDp(context, 10)
+                setKeyFontSp(context, 22)
             }
             "Compact" -> {
                 setShowNumberRow(context, false)
                 setShowCommaPeriod(context, false)
                 setKeyHeightDp(context, 38)
                 setKeyRadiusDp(context, 6)
+                setKeyGapHDp(context, 3.0f)
+                setRowGapVDp(context, 8)
+                setKeyFontSp(context, 20)
             }
             "NumberRow" -> {
                 setShowNumberRow(context, true)
                 setShowCommaPeriod(context, true)
                 setKeyHeightDp(context, 40)
                 setKeyRadiusDp(context, 7)
+                setKeyGapHDp(context, 2.5f)
+                setRowGapVDp(context, 8)
+                setKeyFontSp(context, 20)
             }
         }
     }
@@ -143,8 +182,8 @@ object FrostPrefs {
     fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 42).coerceIn(32, 58)
     fun setKeyHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_HEIGHT_DP, dp.coerceIn(32, 58)).apply()
 
-    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 14)
-    fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 14)).apply()
+    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 16)
+    fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 16)).apply()
 
     fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 6).coerceIn(2, 12) / 2f
     fun setKeyGapHDp(context: Context, dp: Float) = prefs(context).edit().putInt(KEY_GAP_H_HALF_DP, (dp * 2f).toInt().coerceIn(2, 12)).apply()
@@ -204,7 +243,6 @@ object FrostPrefs {
         val code = prefs(context).getString(KEY_LATEST_OTP, "") ?: ""
         val ts = prefs(context).getLong(KEY_LATEST_OTP_TS, 0L)
         if (code.isBlank()) return null
-        // Auto-expire OTPs older than 5 minutes
         if (System.currentTimeMillis() - ts > 5 * 60 * 1000L) {
             clearActiveOtp(context)
             return null
@@ -216,14 +254,34 @@ object FrostPrefs {
         prefs(context).edit().remove(KEY_LATEST_OTP).remove(KEY_LATEST_OTP_TS).apply()
     }
 
-    // --- Appearance ---
+    // --- Appearance & Light Mode ---
     fun getThemeMode(context: Context): String = prefs(context).getString(KEY_THEME_MODE, "Solid") ?: "Solid"
     fun setThemeMode(context: Context, mode: String) = prefs(context).edit().putString(KEY_THEME_MODE, mode).apply()
 
-    fun isTransparencyEnabled(context: Context): Boolean = getThemeMode(context) == "BlurGlass"
+    fun resolveEffectiveTheme(context: Context): String {
+        val raw = getThemeMode(context)
+        if (raw == "Auto") {
+            val nightFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            return if (nightFlags == Configuration.UI_MODE_NIGHT_YES) "Solid" else "Light"
+        }
+        return raw
+    }
+
+    fun isLightTheme(context: Context): Boolean {
+        val eff = resolveEffectiveTheme(context)
+        return eff == "Light" || eff == "BlurGlassLight"
+    }
+
+    fun isTransparencyEnabled(context: Context): Boolean {
+        val eff = resolveEffectiveTheme(context)
+        return eff == "BlurGlass" || eff == "BlurGlassLight"
+    }
 
     fun getThemeDisplayLabel(context: Context): String = when (getThemeMode(context)) {
-        "BlurGlass" -> "Blur Glass"
+        "Light" -> "Light Mode"
+        "Auto" -> "Auto (System)"
+        "BlurGlass" -> "Blur Glass Dark"
+        "BlurGlassLight" -> "Blur Glass Light"
         "Oled" -> "OLED Black"
         "Frost" -> "Frost Ice"
         else -> "Solid Matte"
@@ -238,6 +296,12 @@ object FrostPrefs {
     fun getLastBlurStatus(context: Context): String =
         prefs(context).getString(KEY_LAST_BLUR_STATUS, "Solid Matte Mode") ?: ""
     fun setLastBlurStatus(context: Context, s: String) = prefs(context).edit().putString(KEY_LAST_BLUR_STATUS, s).apply()
+
+    fun isIosEmojiEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_IOS_EMOJI_ENABLED, true)
+    fun setIosEmojiEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_IOS_EMOJI_ENABLED, v).apply()
+
+    fun getCustomEmojiFontPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_EMOJI_FONT, "") ?: ""
+    fun setCustomEmojiFontPath(context: Context, path: String) = prefs(context).edit().putString(KEY_CUSTOM_EMOJI_FONT, path).apply()
 
     // --- Sound & Vibration ---
     fun isSoundEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SOUND_ENABLED, true)
@@ -312,7 +376,6 @@ object FrostPrefs {
         prefs(context).edit().putString(KEY_CLIP_HISTORY, "[]").apply()
     }
 
-    // Snippets (shortcut -> full expansion)
     fun getSnippets(context: Context): LinkedHashMap<String, String> {
         val raw = prefs(context).getString(KEY_SNIPPETS_JSON, null)
         if (raw == null) {
@@ -350,7 +413,7 @@ object FrostPrefs {
     fun getRecentEmojis(context: Context): MutableList<String> {
         val raw = prefs(context).getString(KEY_RECENT_EMOJIS, "") ?: ""
         if (raw.isBlank()) {
-            return mutableListOf("😂", "❤️", "😍", "🔥", "😭", "🙏", "👍", "✨", "😊", "🥰", "🤣", "😎", "🎉", "💯", "🙌", "🤔")
+            return mutableListOf("😀", "💌", "✨", "😜", "👀", "😂", "❤️", "😍", "🔥", "😭", "🙏", "👍", "🌈", "👋", "😊", "🥰")
         }
         return raw.split("|").filter { it.isNotBlank() }.toMutableList()
     }
@@ -389,13 +452,12 @@ object FrostPrefs {
         prefs(context).edit().remove(KEY_LEARNED_WORDS).apply()
     }
 
-    // --- Backup & Restore (Full JSON export/import) ---
     fun exportBackupJson(context: Context): String {
         val all = prefs(context).all
         val root = JSONObject()
         val data = JSONObject()
         all.forEach { (k, v) ->
-            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH) {
+            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH && k != KEY_CUSTOM_EMOJI_FONT) {
                 val entry = JSONObject()
                 when (v) {
                     is Boolean -> { entry.put("t", "b"); entry.put("v", v) }
@@ -407,7 +469,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 8)
+        root.put("version", 9)
         root.put("data", data)
         return root.toString(2)
     }
