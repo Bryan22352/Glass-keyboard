@@ -13,7 +13,7 @@
     <LinearLayout
         android:id="@+id/suggestionBar"
         android:layout_width="match_parent"
-        android:layout_height="34dp"
+        android:layout_height="36dp"
         android:layout_marginBottom="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
@@ -83,23 +83,23 @@
         <LinearLayout
             android:id="@+id/row1"
             android:layout_width="match_parent"
-            android:layout_height="39dp"
-            android:layout_marginBottom="8dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="9dp"
             android:orientation="horizontal" />
 
         <LinearLayout
             android:id="@+id/row2"
             android:layout_width="match_parent"
-            android:layout_height="39dp"
-            android:layout_marginBottom="8dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="9dp"
             android:orientation="horizontal"
             android:paddingStart="18dp"
             android:paddingEnd="18dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="39dp"
-            android:layout_marginBottom="8dp"
+            android:layout_height="42dp"
+            android:layout_marginBottom="9dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="3dp"
@@ -157,7 +157,7 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="39dp"
+            android:layout_height="42dp"
             android:layout_marginBottom="6dp"
             android:orientation="horizontal"
             android:paddingStart="3dp"
@@ -213,7 +213,7 @@
 
         <RelativeLayout
             android:layout_width="match_parent"
-            android:layout_height="34dp"
+            android:layout_height="36dp"
             android:paddingStart="24dp"
             android:paddingEnd="24dp">
 
@@ -244,7 +244,7 @@
     <LinearLayout
         android:id="@+id/emojiDrawerContainer"
         android:layout_width="match_parent"
-        android:layout_height="226dp"
+        android:layout_height="244dp"
         android:orientation="vertical"
         android:visibility="gone">
 

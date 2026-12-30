@@ -66,7 +66,7 @@ class GlassKeyboardService : InputMethodService() {
 
     private val letterKeys = mutableListOf<TextView>()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var hidePopupRunnable: Runnable? = null
+    private var hidePopupRunnable: Runnable? = null; private var suggestRunnable: Runnable? = null
 
     private var deleteTicks = 0
     private val deleteRunnable = object : Runnable {
@@ -74,10 +74,10 @@ class GlassKeyboardService : InputMethodService() {
             deleteTicks++
             if (deleteTicks > 18) {
                 deletePreviousWord()
-                mainHandler.postDelayed(this, 110L)
+                mainHandler.postDelayed(this, 75L)
             } else {
                 deleteOneChar()
-                mainHandler.postDelayed(this, 60L)
+                mainHandler.postDelayed(this, 35L)
             }
         }
     }
@@ -180,7 +180,7 @@ class GlassKeyboardService : InputMethodService() {
         val baseStart = (5 * density).toInt()
         val baseTop = (2 * density).toInt()
         val baseEnd = (5 * density).toInt()
-        val baseBottom = (2 * density).toInt()
+        val baseBottom = (4 * density).toInt()
 
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
@@ -247,7 +247,7 @@ class GlassKeyboardService : InputMethodService() {
         ).apply {
             isTouchable = false
             isClippingEnabled = false
-            animationStyle = 0
+            animationStyle = 0; enterTransition = null; exitTransition = null
         }
     }
 
@@ -287,7 +287,7 @@ class GlassKeyboardService : InputMethodService() {
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable { dismissPopupImmediately() }
         hidePopupRunnable = r
-        mainHandler.postDelayed(r, 65L)
+        mainHandler.postDelayed(r, 16L)
     }
 
     private fun dismissPopupImmediately() {
@@ -450,7 +450,7 @@ class GlassKeyboardService : InputMethodService() {
                     performFeedback(v)
                     deleteTicks = 0
                     deleteOneChar()
-                    mainHandler.postDelayed(deleteRunnable, 380L)
+                    mainHandler.postDelayed(deleteRunnable, 240L)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -542,7 +542,7 @@ class GlassKeyboardService : InputMethodService() {
         keys.forEach { rawLabel ->
             val keyView = TextView(this).apply {
                 text = rawLabel
-                textSize = 21f
+                textSize = 21.5f
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
                 setTextColor(Color.WHITE)
@@ -614,7 +614,7 @@ class GlassKeyboardService : InputMethodService() {
                 letterKeys.forEach { tv ->
                     val current = tv.text.toString()
                     tv.text = if (upper) current.uppercase() else current.lowercase()
-                    tv.textSize = if (upper) 19f else 21f
+                    tv.textSize = if (upper) 19.5f else 21.5f
                 }
             }
             KeyboardMode.SYMBOLS_1 -> {
@@ -659,7 +659,7 @@ class GlassKeyboardService : InputMethodService() {
         if (word.isNotEmpty()) predictor.learn(word)
     }
 
-    private fun updateSuggestions() {
+    private fun updateSuggestions() { suggestRunnable?.let { mainHandler.removeCallbacks(it) }; val r = Runnable { runSuggestionUpdate() }; suggestRunnable = r; mainHandler.postDelayed(r, 45L) } private fun runSuggestionUpdate() {
         val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: ""
         val suggestions = predictor.getSuggestions(before)
         sugViews.forEachIndexed { idx, tv ->
