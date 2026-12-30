@@ -263,10 +263,8 @@ class WordPredictor(private val context: Context) {
             }
         }
 
-        // If user typed something with ZERO matching word suggestions and Auto-Hide is ON -> smoothly slide bar down!
-        if (predictions.isEmpty() && cachedAutoHideEmpty) {
-            return SuggestionResult(listOf("", "", ""), false, true, currentPrefix)
-        }
+        // While actively typing ANY word, ALWAYS keep the suggestion bar visible with “currentPrefix” in slot 1 (like iOS)!
+        // It only collapses cleanly when the input box is blank or between words with no next-word prediction.
 
         val predList = predictions.toList()
         val slot1 = "\u201C$currentPrefix\u201D"

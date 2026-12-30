@@ -293,6 +293,7 @@ class FrostKeyboardService : InputMethodService() {
     private val numberKeys = mutableListOf<TextView>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var hidePopupRunnable: Runnable? = null
+    private var popupSafetyRunnable: Runnable? = null
     private var suggestRunnable: Runnable? = null
     private var lastNavBottomInset = 0
 
@@ -539,6 +540,12 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        clearActivePressedKey()
+        dismissPopupImmediately()
+    }
+
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         clearActivePressedKey()
@@ -623,11 +630,24 @@ class FrostKeyboardService : InputMethodService() {
         val targetTopPad = if (shouldExpand) (3 * d).toInt() else (8 * d).toInt()
 
         val lp = suggestionBar.layoutParams as? LinearLayout.LayoutParams ?: return
-        if (shouldExpand == isSugBarExpanded && lp.height == targetH && sugBarAnimator?.isRunning != true) {
-            return
+
+        // CRITICAL FIX: Never restart or cancel an animation that is ALREADY heading toward the same target state!
+        // Previously, rapid typing re-entered this method mid-animation and kept resetting alpha to 0f on every tap!
+        if (shouldExpand == isSugBarExpanded) {
+            if (sugBarAnimator?.isRunning == true) return
+            val expectedVis = if (shouldExpand) View.VISIBLE else View.GONE
+            if (lp.height == targetH && suggestionBar.visibility == expectedVis) {
+                if (shouldExpand && suggestionBar.alpha < 1f) {
+                    suggestionBar.alpha = 1f
+                    suggestionBar.translationY = 0f
+                }
+                return
+            }
         }
+
         isSugBarExpanded = shouldExpand
         sugBarAnimator?.cancel()
+        sugBarAnimator = null
 
         if (!animate) {
             lp.height = targetH
@@ -641,39 +661,59 @@ class FrostKeyboardService : InputMethodService() {
             return
         }
 
-        val startH = if (suggestionBar.visibility == View.GONE) 0 else lp.height.coerceAtLeast(0)
-        val startMargin = lp.bottomMargin
+        val wasGone = suggestionBar.visibility == View.GONE
+        val startH = if (wasGone) 0 else lp.height.coerceAtLeast(0)
+        val startMargin = if (wasGone) 0 else lp.bottomMargin
         val startPad = currentTopPadPx
-        val slideOffset = 10f * d
+        val startAlpha = if (wasGone) 0f else suggestionBar.alpha.coerceIn(0f, 1f)
+        val targetAlpha = if (shouldExpand) 1f else 0f
+        val slideOffset = 8f * d
+        val startTransY = if (wasGone && shouldExpand) slideOffset else suggestionBar.translationY
+        val targetTransY = if (shouldExpand) 0f else slideOffset
 
         if (shouldExpand) {
             suggestionBar.visibility = View.VISIBLE
-            suggestionBar.alpha = 0f
-            suggestionBar.translationY = slideOffset
+            suggestionBar.alpha = startAlpha
+            suggestionBar.translationY = startTransY
         }
 
+        var wasCancelled = false
         sugBarAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 165L
+            duration = 145L
             interpolator = decelInterpolator
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 lp.height = (startH + (targetH - startH) * f).toInt()
                 lp.bottomMargin = (startMargin + (targetBottomMargin - startMargin) * f).toInt()
                 suggestionBar.layoutParams = lp
-                suggestionBar.alpha = if (shouldExpand) f else (1f - f)
-                suggestionBar.translationY = if (shouldExpand) slideOffset * (1f - f) else slideOffset * f
+                suggestionBar.alpha = startAlpha + (targetAlpha - startAlpha) * f
+                suggestionBar.translationY = startTransY + (targetTransY - startTransY) * f
                 currentTopPadPx = (startPad + (targetTopPad - startPad) * f).toInt()
                 applyRootPadding()
             }
             addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    wasCancelled = true
+                }
+
                 override fun onAnimationEnd(animation: Animator) {
+                    // CRITICAL FIX: A cancelled collapse animation must NEVER hide a newly expanding bar!
+                    if (wasCancelled) return
+                    sugBarAnimator = null
+                    lp.height = targetH
+                    lp.bottomMargin = targetBottomMargin
+                    suggestionBar.layoutParams = lp
                     if (!shouldExpand) {
                         suggestionBar.visibility = View.GONE
+                        suggestionBar.alpha = 0f
                         suggestionBar.translationY = 0f
                     } else {
+                        suggestionBar.visibility = View.VISIBLE
                         suggestionBar.alpha = 1f
                         suggestionBar.translationY = 0f
                     }
+                    currentTopPadPx = targetTopPad
+                    applyRootPadding()
                     if (FrostPrefs.isTransparencyEnabled(this@FrostKeyboardService)) {
                         applyWindowThemeAndBlur(force = false)
                     }
@@ -976,7 +1016,7 @@ class FrostKeyboardService : InputMethodService() {
                             actionBox.addView(tv)
                         }
                         actionBox.setOnTouchListener { v, event ->
-                            when (event.action) {
+                            when (event.actionMasked) {
                                 MotionEvent.ACTION_DOWN -> {
                                     v.isPressed = true
                                     performFeedback(v, KeySoundType.MODIFIER)
@@ -1011,7 +1051,7 @@ class FrostKeyboardService : InputMethodService() {
                             isFocusable = true
                             layoutParams = lp
                             setOnTouchListener { v, event ->
-                                when (event.action) {
+                                when (event.actionMasked) {
                                     MotionEvent.ACTION_DOWN -> {
                                         v.isPressed = true
                                         performFeedback(v, KeySoundType.LETTER)
@@ -1245,7 +1285,7 @@ class FrostKeyboardService : InputMethodService() {
         var dragging = false
 
         otpPill.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
                     downRawY = event.rawY
@@ -1332,7 +1372,7 @@ class FrostKeyboardService : InputMethodService() {
         var dragging = false
 
         clipboardPill.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
                     downRawY = event.rawY
@@ -2052,17 +2092,41 @@ class FrostKeyboardService : InputMethodService() {
             } catch (_: Exception) {
             }
         }
+
+        // Strict watchdog: if any multi-touch or system gesture drops ACTION_UP, popup auto-dismisses instead of lingering!
+        popupSafetyRunnable?.let { mainHandler.removeCallbacks(it) }
+        val safety = Runnable {
+            val active = activePressedKey
+            if (active == null || !active.isPressed) {
+                dismissPopupImmediately()
+            } else {
+                // Even if held continuously, re-verify shortly after long-press completes
+                val lateCheck = Runnable {
+                    if (activePressedKey == null || activePressedKey?.isPressed != true) {
+                        dismissPopupImmediately()
+                    }
+                }
+                popupSafetyRunnable = lateCheck
+                mainHandler.postDelayed(lateCheck, 350L)
+            }
+        }
+        popupSafetyRunnable = safety
+        mainHandler.postDelayed(safety, 180L)
     }
 
     private fun hideKeyPopupDelayed() {
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
+        popupSafetyRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable { dismissPopupImmediately() }
         hidePopupRunnable = r
-        mainHandler.postDelayed(r, 48L)
+        mainHandler.postDelayed(r, 22L)
     }
 
     private fun dismissPopupImmediately() {
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
+        hidePopupRunnable = null
+        popupSafetyRunnable?.let { mainHandler.removeCallbacks(it) }
+        popupSafetyRunnable = null
         if (::popupWindow.isInitialized && popupWindow.isShowing) {
             try {
                 popupWindow.dismiss()
@@ -2107,7 +2171,7 @@ class FrostKeyboardService : InputMethodService() {
     private fun setupControlKeys() {
         // Instant ACTION_DOWN sound on Shift, 123, Space, Return, Comma, Period, Emoji, Mic!
         btnShiftContainer.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2154,7 +2218,7 @@ class FrostKeyboardService : InputMethodService() {
         attachBackspaceTouch(btnBackspace)
 
         btnSymbols.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2187,7 +2251,7 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         btnComma.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2209,7 +2273,7 @@ class FrostKeyboardService : InputMethodService() {
 
         btnPeriod.setOnTouchListener { v, event ->
             val tv = v as FrostKeyView
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     tv.isPressed = true
@@ -2278,7 +2342,7 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         btnSpace.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2329,7 +2393,7 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         btnReturnContainer.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2363,7 +2427,7 @@ class FrostKeyboardService : InputMethodService() {
 
         // Floating iOS Accessory Toolbar: ✓ (Done / Dismiss), ⌄ (Next Field), ⌃ (Previous Field)
         btnToolbarDone.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2385,7 +2449,7 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         btnToolbarNext.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2408,7 +2472,7 @@ class FrostKeyboardService : InputMethodService() {
         }
 
         btnToolbarPrev.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2555,7 +2619,7 @@ class FrostKeyboardService : InputMethodService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun attachBackspaceTouch(button: View) {
         button.setOnTouchListener { v, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
@@ -2655,13 +2719,18 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     // Two-thumb fast rollover: commits any still-pressed previous key in exact order before the new key fires!
-    private fun flushActiveKeyForRollover() {
+    private fun flushActiveKeyForRollover(dismissPopup: Boolean = true) {
         cancelLongPressNumber()
-        val prev = activePressedKey ?: return
+        val prev = activePressedKey
+        if (prev == null) {
+            if (dismissPopup) dismissPopupImmediately()
+            return
+        }
         val label = activePressedLabel
         activePressedKey = null
         activePressedLabel = ""
         prev.isPressed = false
+        if (dismissPopup) dismissPopupImmediately()
         if (!longPressTriggeredForActiveKey && label.isNotEmpty()) {
             commitCharacter(label)
         }
@@ -2704,15 +2773,15 @@ class FrostKeyboardService : InputMethodService() {
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnTouchListener { v, event ->
-                    when (event.action) {
-                        MotionEvent.ACTION_DOWN -> {
-                            flushActiveKeyForRollover()
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                            flushActiveKeyForRollover(dismissPopup = false)
                             v.isPressed = true
                             performFeedback(v, KeySoundType.LETTER)
                             showKeyPopup(v, num)
                             true
                         }
-                        MotionEvent.ACTION_UP -> {
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                             v.isPressed = false
                             hideKeyPopupDelayed()
                             commitCharacter(num)
@@ -2810,9 +2879,9 @@ class FrostKeyboardService : InputMethodService() {
                 setOnTouchListener { v, event ->
                     val tv = v as FrostKeyView
                     val labelNow = tv.text.toString()
-                    when (event.action) {
-                        MotionEvent.ACTION_DOWN -> {
-                            flushActiveKeyForRollover()
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                            flushActiveKeyForRollover(dismissPopup = false)
                             tv.isPressed = true
                             activePressedKey = tv
                             activePressedLabel = labelNow
@@ -2842,10 +2911,14 @@ class FrostKeyboardService : InputMethodService() {
                             }
                             true
                         }
-                        MotionEvent.ACTION_UP -> {
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                             cancelLongPressNumber()
                             tv.isPressed = false
-                            hideKeyPopupDelayed()
+                            if (activePressedKey === tv) {
+                                hideKeyPopupDelayed()
+                            } else {
+                                dismissPopupImmediately()
+                            }
                             if (activePressedKey === tv) {
                                 val toCommit = activePressedLabel
                                 activePressedKey = null
@@ -2855,7 +2928,7 @@ class FrostKeyboardService : InputMethodService() {
                             }
                             true
                         }
-                        MotionEvent.ACTION_CANCEL -> {
+                        MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
                             cancelLongPressNumber()
                             tv.isPressed = false
                             if (activePressedKey === tv) {
@@ -3019,12 +3092,14 @@ class FrostKeyboardService : InputMethodService() {
             return
         }
 
+        // Read cursor text on main thread (safe for WebView/Chrome/WhatsApp/One UI InputConnections)
+        val before = try {
+            ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+
         predictExecutor.execute {
-            val before = try {
-                ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
-            } catch (_: Exception) {
-                ""
-            }
             if (predictSeq.get() != seq) return@execute
             val res = predictor.getSuggestionResult(before)
             if (predictSeq.get() != seq) return@execute
@@ -3032,7 +3107,7 @@ class FrostKeyboardService : InputMethodService() {
                 if (predictSeq.get() == seq && ::rootView.isInitialized) {
                     hasActiveSuggestions = res.hasSuggestions
                     if (otpPill.visibility != View.VISIBLE && clipboardPill.visibility != View.VISIBLE) {
-                        suggestionsRow.visibility = View.VISIBLE
+                        suggestionsRow.visibility = if (res.hasSuggestions) View.VISIBLE else View.INVISIBLE
                     }
                     sugSlots.forEachIndexed { idx, slot ->
                         slot.setTextAnimated(res.items.getOrElse(idx) { "" })
@@ -3218,7 +3293,7 @@ class FrostKeyboardService : InputMethodService() {
                 tv.text = emoji
 
                 tv.setOnTouchListener { v, event ->
-                    when (event.action) {
+                    when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             performFeedback(v, KeySoundType.LETTER)
                             showKeyPopup(v, emoji, isEmoji = true)

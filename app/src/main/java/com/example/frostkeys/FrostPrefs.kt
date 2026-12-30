@@ -535,7 +535,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 15)
+        root.put("version", 16)
         root.put("data", data)
         return root.toString(2)
     }
