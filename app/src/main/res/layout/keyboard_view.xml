@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/keyboardRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_keyboard_glass"
+    android:orientation="vertical"
+    android:paddingStart="5dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="5dp"
+    android:paddingBottom="10dp">
+
+    <!-- Suggestion Bar -->
+    <LinearLayout
+        android:id="@+id/suggestionBar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginBottom="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/sug1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="I"
+            android:textColor="#B8B8BE"
+            android:textSize="16sp" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="20dp"
+            android:background="#26FFFFFF" />
+
+        <TextView
+            android:id="@+id/sug2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="The"
+            android:textColor="#B8B8BE"
+            android:textSize="16sp" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="20dp"
+            android:background="#26FFFFFF" />
+
+        <TextView
+            android:id="@+id/sug3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="I'm"
+            android:textColor="#B8B8BE"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <!-- Main Keyboard Container -->
+    <LinearLayout
+        android:id="@+id/mainKeysContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Row 1 (10 keys) -->
+        <LinearLayout
+            android:id="@+id/row1"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="10dp"
+            android:orientation="horizontal" />
+
+        <!-- Row 2 (9 keys inset horizontally) -->
+        <LinearLayout
+            android:id="@+id/row2"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="10dp"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp" />
+
+        <!-- Row 3 (Shift / #+= + 7 keys + Backspace) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/btnShiftContainer"
+                android:layout_width="46dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_key_selector"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/imgShift"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Shift"
+                    android:src="@drawable/ic_shift" />
+
+                <TextView
+                    android:id="@+id/txtShiftSymbol"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="#+="
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/row3"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="horizontal" />
+
+            <ImageButton
+                android:id="@+id/btnBackspace"
+                android:layout_width="46dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_key_selector"
+                android:contentDescription="Backspace"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_backspace" />
+        </LinearLayout>
+
+        <!-- Row 4 (123 + Spacebar with EN + Return) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="14dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnSymbols"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="2.4"
+                android:background="@drawable/bg_key_selector"
+                android:gravity="center"
+                android:text="123"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp" />
+
+            <FrameLayout
+                android:id="@+id/btnSpace"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="5.2"
+                android:background="@drawable/bg_key_selector"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/txtSpaceLang"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="4dp"
+                    android:text="EN"
+                    android:textColor="#88FFFFFF"
+                    android:textSize="10sp" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/btnReturn"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="2.4"
+                android:background="@drawable/bg_key_selector"
+                android:contentDescription="Return"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_return" />
+        </LinearLayout>
+
+        <!-- Bottom Utility Row (Emoji + Mic) -->
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp">
+
+            <ImageButton
+                android:id="@+id/btnEmoji"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:background="@android:color/transparent"
+                android:contentDescription="Emoji"
+                android:src="@drawable/ic_emoji" />
+
+            <ImageButton
+                android:id="@+id/btnMic"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:background="@android:color/transparent"
+                android:contentDescription="Voice Input"
+                android:src="@drawable/ic_mic" />
+        </RelativeLayout>
+    </LinearLayout>
+
+    <!-- Scrollable Emoji Drawer (Hidden by default) -->
+    <LinearLayout
+        android:id="@+id/emojiDrawerContainer"
+        android:layout_width="match_parent"
+        android:layout_height="266dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <GridView
+            android:id="@+id/emojiGrid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:gravity="center"
+            android:horizontalSpacing="2dp"
+            android:numColumns="8"
+            android:padding="4dp"
+            android:scrollbars="none"
+            android:verticalSpacing="6dp" />
+
+        <!-- Emoji Bottom Bar (ABC + Categories + Backspace) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnEmojiBackAbc"
+                android:layout_width="48dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_selector"
+                android:gravity="center"
+                android:text="ABC"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/emojiCategoryTabs"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+
+            <ImageButton
+                android:id="@+id/btnEmojiBackspace"
+                android:layout_width="44dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_key_selector"
+                android:contentDescription="Backspace"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_backspace" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
