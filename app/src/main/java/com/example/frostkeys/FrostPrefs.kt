@@ -29,6 +29,8 @@ object FrostPrefs {
     private const val KEY_FONT_SP = "key_font_sp"
     private const val KEY_SUG_HEIGHT_DP = "sug_height_dp"
     private const val KEY_BOTTOM_HEIGHT_DP = "bottom_height_dp"
+    private const val KEY_KB_ROUNDED_ENABLED = "kb_rounded_corners_enabled"
+    private const val KEY_KB_CORNER_RADIUS_DP = "kb_corner_radius_dp"
 
     // Typing & Writing + OTP
     private const val KEY_POPUPS = "popups_enabled"
@@ -49,6 +51,13 @@ object FrostPrefs {
     private const val KEY_BLUR_RADIUS = "blur_radius"
     private const val KEY_TINT_PERCENT = "tint_percent"
     private const val KEY_LAST_BLUR_STATUS = "last_blur_status"
+    private const val KEY_DARK_KEY_TINT = "dark_key_tint_enabled"
+    private const val KEY_KEY_TINT_OPACITY = "key_tint_opacity_pct"
+    private const val KEY_KEY_BORDER_RIM = "key_border_rim_enabled"
+    private const val KEY_WALLPAPER_ENABLED = "custom_wallpaper_enabled"
+    private const val KEY_WALLPAPER_PATH = "custom_wallpaper_path"
+    private const val KEY_WALLPAPER_DIM = "custom_wallpaper_dim_pct"
+    private const val KEY_WALLPAPER_BLUR = "custom_wallpaper_blur"
     private const val KEY_IOS_EMOJI_ENABLED = "ios_emoji_enabled"
     private const val KEY_CUSTOM_EMOJI_FONT = "custom_emoji_font_path"
     private const val KEY_FONT_STYLE = "ui_font_style"
@@ -233,6 +242,15 @@ object FrostPrefs {
     fun getBottomHeightDp(context: Context): Int = prefs(context).getInt(KEY_BOTTOM_HEIGHT_DP, 36).coerceIn(24, 54)
     fun setBottomHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_BOTTOM_HEIGHT_DP, dp.coerceIn(24, 54)).apply()
 
+    fun isKbRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_ROUNDED_ENABLED, true)
+    fun setKbRoundedEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KB_ROUNDED_ENABLED, v).apply()
+
+    fun getKbCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_CORNER_RADIUS_DP, 20).coerceIn(0, 36)
+    fun setKbCornerRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_KB_CORNER_RADIUS_DP, dp.coerceIn(0, 36)).apply()
+
+    fun getEffectiveKbCornerRadiusDp(context: Context): Int =
+        if (isKbRoundedEnabled(context)) getKbCornerRadiusDp(context) else 0
+
     fun resetSizesToDefault(context: Context) {
         prefs(context).edit()
             .putInt(KEY_HEIGHT_DP, 42)
@@ -242,6 +260,8 @@ object FrostPrefs {
             .putInt(KEY_FONT_SP, 21)
             .putInt(KEY_SUG_HEIGHT_DP, 38)
             .putInt(KEY_BOTTOM_HEIGHT_DP, 36)
+            .putBoolean(KEY_KB_ROUNDED_ENABLED, true)
+            .putInt(KEY_KB_CORNER_RADIUS_DP, 20)
             .apply()
     }
 
@@ -332,15 +352,37 @@ object FrostPrefs {
         else -> "Solid Matte"
     }
 
-    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 120).coerceIn(20, 200)
-    fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(20, 200)).apply()
+    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 36).coerceIn(8, 140)
+    fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(8, 140)).apply()
 
-    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 55).coerceIn(25, 92)
-    fun setTintPercent(context: Context, p: Int) = prefs(context).edit().putInt(KEY_TINT_PERCENT, p.coerceIn(25, 92)).apply()
+    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 36).coerceIn(10, 85)
+    fun setTintPercent(context: Context, p: Int) = prefs(context).edit().putInt(KEY_TINT_PERCENT, p.coerceIn(10, 85)).apply()
 
     fun getLastBlurStatus(context: Context): String =
         prefs(context).getString(KEY_LAST_BLUR_STATUS, "Solid Matte Mode") ?: ""
     fun setLastBlurStatus(context: Context, s: String) = prefs(context).edit().putString(KEY_LAST_BLUR_STATUS, s).apply()
+
+    // --- Key Tint & Custom Wallpaper ---
+    fun isDarkKeyTintEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DARK_KEY_TINT, true)
+    fun setDarkKeyTintEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_DARK_KEY_TINT, v).apply()
+
+    fun getKeyTintOpacity(context: Context): Int = prefs(context).getInt(KEY_KEY_TINT_OPACITY, 78).coerceIn(25, 100)
+    fun setKeyTintOpacity(context: Context, pct: Int) = prefs(context).edit().putInt(KEY_KEY_TINT_OPACITY, pct.coerceIn(25, 100)).apply()
+
+    fun isKeyBorderRimEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KEY_BORDER_RIM, true)
+    fun setKeyBorderRimEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KEY_BORDER_RIM, v).apply()
+
+    fun isWallpaperEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WALLPAPER_ENABLED, false)
+    fun setWallpaperEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_WALLPAPER_ENABLED, v).apply()
+
+    fun getWallpaperPath(context: Context): String = prefs(context).getString(KEY_WALLPAPER_PATH, "") ?: ""
+    fun setWallpaperPath(context: Context, path: String) = prefs(context).edit().putString(KEY_WALLPAPER_PATH, path).apply()
+
+    fun getWallpaperDim(context: Context): Int = prefs(context).getInt(KEY_WALLPAPER_DIM, 40).coerceIn(0, 85)
+    fun setWallpaperDim(context: Context, pct: Int) = prefs(context).edit().putInt(KEY_WALLPAPER_DIM, pct.coerceIn(0, 85)).apply()
+
+    fun getWallpaperBlur(context: Context): Int = prefs(context).getInt(KEY_WALLPAPER_BLUR, 6).coerceIn(0, 25)
+    fun setWallpaperBlur(context: Context, r: Int) = prefs(context).edit().putInt(KEY_WALLPAPER_BLUR, r.coerceIn(0, 25)).apply()
 
     fun isIosEmojiEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_IOS_EMOJI_ENABLED, true)
     fun setIosEmojiEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_IOS_EMOJI_ENABLED, v).apply()
@@ -405,8 +447,21 @@ object FrostPrefs {
     fun isClipPillEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_CLIP_PILL_ENABLED, true)
     fun setClipPillEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_CLIP_PILL_ENABLED, v).apply()
 
-    fun getDismissedClip(context: Context): String = prefs(context).getString(KEY_DISMISSED_CLIP, "") ?: ""
-    fun setDismissedClip(context: Context, clip: String) = prefs(context).edit().putString(KEY_DISMISSED_CLIP, clip).apply()
+    fun clipSignature(clip: String): String {
+        if (clip.isEmpty()) return ""
+        return "${clip.length}:${clip.hashCode()}:${clip.take(32)}"
+    }
+
+    fun isClipDismissed(context: Context, clip: String): Boolean {
+        val saved = prefs(context).getString(KEY_DISMISSED_CLIP, "") ?: ""
+        if (saved.isEmpty()) return false
+        return saved == clipSignature(clip) || saved == clip
+    }
+
+    fun setDismissedClip(context: Context, clip: String) {
+        val sig = if (clip.isEmpty()) "" else clipSignature(clip)
+        prefs(context).edit().putString(KEY_DISMISSED_CLIP, sig).apply()
+    }
 
     fun getClipHistory(context: Context): MutableList<String> {
         val raw = prefs(context).getString(KEY_CLIP_HISTORY, "[]") ?: "[]"
@@ -419,7 +474,7 @@ object FrostPrefs {
     }
 
     fun addClipHistory(context: Context, text: String) {
-        val clean = text.trim()
+        val clean = text.trim().take(4000)
         if (clean.isEmpty()) return
         val list = getClipHistory(context)
         list.remove(clean)
@@ -523,7 +578,7 @@ object FrostPrefs {
         val root = JSONObject()
         val data = JSONObject()
         all.forEach { (k, v) ->
-            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH && k != KEY_CUSTOM_EMOJI_FONT && k != KEY_CUSTOM_UI_FONT && k != KEY_CUSTOM_DELETE_SOUND_PATH && k != KEY_CUSTOM_MOD_SOUND_PATH) {
+            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH && k != KEY_CUSTOM_EMOJI_FONT && k != KEY_CUSTOM_UI_FONT && k != KEY_CUSTOM_DELETE_SOUND_PATH && k != KEY_CUSTOM_MOD_SOUND_PATH && k != KEY_WALLPAPER_PATH) {
                 val entry = JSONObject()
                 when (v) {
                     is Boolean -> { entry.put("t", "b"); entry.put("v", v) }
@@ -535,7 +590,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 16)
+        root.put("version", 17)
         root.put("data", data)
         return root.toString(2)
     }

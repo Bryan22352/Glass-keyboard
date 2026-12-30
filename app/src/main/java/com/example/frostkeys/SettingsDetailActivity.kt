@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.SoundPool
@@ -90,6 +92,37 @@ class SettingsDetailActivity : AppCompatActivity() {
                 renderCurrentPage()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not import font file", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private val importWallpaperLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val uri = res.data?.data ?: return@registerForActivityResult
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / sample > 1280 || bounds.outHeight / sample > 1280) {
+                    sample *= 2
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                if (bmp != null) {
+                    val dest = File(filesDir, "custom_kb_wallpaper.jpg")
+                    dest.outputStream().use { out ->
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                    }
+                    bmp.recycle()
+                    FrostPrefs.setWallpaperPath(this, dest.absolutePath)
+                    FrostPrefs.setWallpaperEnabled(this, true)
+                    Toast.makeText(this, "Keyboard wallpaper applied!", Toast.LENGTH_SHORT).show()
+                    renderCurrentPage()
+                } else {
+                    Toast.makeText(this, "Could not decode selected image", Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not import wallpaper image", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -307,6 +340,17 @@ class SettingsDetailActivity : AppCompatActivity() {
         addSliderRow(card, "Bottom Utility Bar Height", FrostPrefs.getBottomHeightDp(this), 24, 54, "dp") {
             FrostPrefs.setBottomHeightDp(this, it)
         }
+        addDivider(card)
+        addSwitchRow(card, "Rounded Keyboard Top Corners", FrostPrefs.isKbRoundedEnabled(this)) {
+            FrostPrefs.setKbRoundedEnabled(this, it)
+            renderCurrentPage()
+        }
+        if (FrostPrefs.isKbRoundedEnabled(this)) {
+            addDivider(card)
+            addSliderRow(card, "Keyboard Corner Roundness", FrostPrefs.getKbCornerRadiusDp(this), 0, 36, "dp") {
+                FrostPrefs.setKbCornerRadiusDp(this, it)
+            }
+        }
 
         addActionButton("Reset All Sizes to Default", isDanger = true) {
             FrostPrefs.resetSizesToDefault(this)
@@ -456,15 +500,82 @@ class SettingsDetailActivity : AppCompatActivity() {
             importEmojiFontLauncher.launch(intent)
         }
 
-        addSectionLabel("BLUR GLASS CONTROLS")
+        addSectionLabel("KEYBOARD SHAPE & KEY TINT")
+        val shapeCard = addGroupCard()
+        addSwitchRow(shapeCard, "Rounded Keyboard Top Corners", FrostPrefs.isKbRoundedEnabled(this)) {
+            FrostPrefs.setKbRoundedEnabled(this, it)
+            renderCurrentPage()
+        }
+        if (FrostPrefs.isKbRoundedEnabled(this)) {
+            addDivider(shapeCard)
+            addSliderRow(shapeCard, "Keyboard Corner Roundness", FrostPrefs.getKbCornerRadiusDp(this), 0, 36, "dp") {
+                FrostPrefs.setKbCornerRadiusDp(this, it)
+            }
+        }
+        addDivider(shapeCard)
+        addSwitchRow(shapeCard, "Dark Smoked Key Tint (Glass & Wallpaper)", FrostPrefs.isDarkKeyTintEnabled(this)) {
+            FrostPrefs.setDarkKeyTintEnabled(this, it)
+        }
+        addDivider(shapeCard)
+        addSliderRow(shapeCard, "Key Tint Opacity", FrostPrefs.getKeyTintOpacity(this), 25, 100, "%") {
+            FrostPrefs.setKeyTintOpacity(this, it)
+        }
+        addDivider(shapeCard)
+        addSwitchRow(shapeCard, "Subtle Glass Key Border Rim", FrostPrefs.isKeyBorderRimEnabled(this)) {
+            FrostPrefs.setKeyBorderRimEnabled(this, it)
+        }
+
+        addSectionLabel("CUSTOM WALLPAPER BEHIND KEYBOARD")
+        val wpCard = addGroupCard()
+        val hasWp = FrostPrefs.getWallpaperPath(this).let { it.isNotBlank() && File(it).exists() }
+        addInfoRow(wpCard, "Wallpaper Status", if (hasWp && FrostPrefs.isWallpaperEnabled(this)) "Active ✓" else if (hasWp) "Saved (Disabled)" else "None selected")
+        addDivider(wpCard)
+        addSwitchRow(wpCard, "Enable Custom Wallpaper", FrostPrefs.isWallpaperEnabled(this)) { enabled ->
+            if (enabled && !hasWp) {
+                Toast.makeText(this, "Tap 'Choose Wallpaper from Gallery' below first", Toast.LENGTH_SHORT).show()
+                renderCurrentPage()
+            } else {
+                FrostPrefs.setWallpaperEnabled(this, enabled)
+                renderCurrentPage()
+            }
+        }
+        addDivider(wpCard)
+        addSliderRow(wpCard, "Wallpaper Dark Dim", FrostPrefs.getWallpaperDim(this), 0, 85, "%") {
+            FrostPrefs.setWallpaperDim(this, it)
+        }
+        addDivider(wpCard)
+        addSliderRow(wpCard, "Wallpaper Blur", FrostPrefs.getWallpaperBlur(this), 0, 25, "") {
+            FrostPrefs.setWallpaperBlur(this, it)
+        }
+        addActionButton("Choose Wallpaper from Gallery", isFrost = true) {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+            importWallpaperLauncher.launch(intent)
+        }
+        if (hasWp) {
+            addActionButton("Remove Custom Wallpaper", isDanger = true) {
+                try {
+                    File(FrostPrefs.getWallpaperPath(this)).delete()
+                } catch (_: Exception) {
+                }
+                FrostPrefs.setWallpaperPath(this, "")
+                FrostPrefs.setWallpaperEnabled(this, false)
+                Toast.makeText(this, "Wallpaper removed", Toast.LENGTH_SHORT).show()
+                renderCurrentPage()
+            }
+        }
+
+        addSectionLabel("BLUR GLASS CONTROLS (SUBTLE)")
         val blurCard = addGroupCard()
         addInfoRow(blurCard, "Blur Engine Status", FrostPrefs.getLastBlurStatus(this))
         addDivider(blurCard)
-        addSliderRow(blurCard, "Blur Strength", FrostPrefs.getBlurRadius(this), 20, 200, "") {
+        addSliderRow(blurCard, "Blur Strength (Subtle Default: 36)", FrostPrefs.getBlurRadius(this), 8, 140, "") {
             FrostPrefs.setBlurRadius(this, it)
         }
         addDivider(blurCard)
-        addSliderRow(blurCard, "Glass Tint Opacity", FrostPrefs.getTintPercent(this), 25, 92, "%") {
+        addSliderRow(blurCard, "Glass Tint Opacity", FrostPrefs.getTintPercent(this), 10, 85, "%") {
             FrostPrefs.setTintPercent(this, it)
         }
     }
