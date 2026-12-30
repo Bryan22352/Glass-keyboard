@@ -69,7 +69,7 @@
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:text="Setup"
-                    android:textColor="#D4EEFF"
+                    android:textColor="#FFFFFF"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -125,7 +125,7 @@
                     android:id="@+id/rowLanguages"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -170,14 +170,14 @@
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#222227" />
+                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
 
                 <!-- Row: Layout & Input -->
                 <LinearLayout
                     android:id="@+id/rowLayoutInput"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -222,14 +222,14 @@
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#222227" />
+                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
 
                 <!-- Row: Keyboard Layout Editor -->
                 <LinearLayout
                     android:id="@+id/rowLayoutEditor"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -274,14 +274,14 @@
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#222227" />
+                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
 
                 <!-- Row: Typing & Writing -->
                 <LinearLayout
                     android:id="@+id/rowTypingWriting"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -316,7 +316,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:text="OTP On"
-                        android:textColor="#44E5A5"
+                        android:textColor="#34C759"
                         android:textSize="13.5sp" />
 
                     <ImageView
@@ -351,7 +351,7 @@
                     android:id="@+id/rowAppearance"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -396,14 +396,14 @@
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#222227" />
+                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
 
                 <!-- Row: Sound & Vibration -->
                 <LinearLayout
                     android:id="@+id/rowSoundVibration"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -473,7 +473,7 @@
                     android:id="@+id/rowVoiceInput"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -518,14 +518,14 @@
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#222227" />
+                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
 
                 <!-- Row: Clipboard -->
                 <LinearLayout
                     android:id="@+id/rowClipboard"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -570,14 +570,14 @@
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#222227" />
+                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
 
                 <!-- Row: Snippets -->
                 <LinearLayout
                     android:id="@+id/rowSnippets"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -646,7 +646,7 @@
                     android:id="@+id/rowDictionaryPrivacy"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -691,14 +691,14 @@
                         android:src="@drawable/ic_chevron_right" />
                 </LinearLayout>
 
-                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#222227" />
+                <View android:layout_width="match_parent" android:layout_height="0.7dp" android:layout_marginStart="68dp" android:background="#2C2C2E" />
 
                 <!-- Row: Backup & Restore -->
                 <LinearLayout
                     android:id="@+id/rowBackupRestore"
                     android:layout_width="match_parent"
                     android:layout_height="62dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:background="@drawable/bg_ios_row_selector"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"

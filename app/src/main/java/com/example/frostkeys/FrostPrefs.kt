@@ -124,7 +124,7 @@ object FrostPrefs {
     }
 
     // --- Layout & Input ("iOSPro" matches 1000015952.jpg with sub-key hints + period key + plush squircle keys!) ---
-    fun getLayoutStyle(context: Context): String = prefs(context).getString(KEY_LAYOUT_STYLE, "iOSPro") ?: "iOSPro"
+    fun getLayoutStyle(context: Context): String = prefs(context).getString(KEY_LAYOUT_STYLE, "iOS") ?: "iOS"
 
     fun isIosProLayout(context: Context): Boolean = getLayoutStyle(context) == "iOSPro"
 
@@ -135,7 +135,7 @@ object FrostPrefs {
         "Cupertino" -> "Cupertino"
         "Compact" -> "Compact"
         "NumberRow" -> "Number Row"
-        else -> "iOS Classic"
+        else -> "iOS"
     }
 
     fun setLayoutStyle(context: Context, style: String) {
@@ -208,23 +208,23 @@ object FrostPrefs {
     fun isSmartFieldAdaptEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SMART_FIELD_ADAPT, true)
     fun setSmartFieldAdaptEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SMART_FIELD_ADAPT, v).apply()
 
-    fun isAccessoryToolbarEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ACCESSORY_TOOLBAR, true)
+    fun isAccessoryToolbarEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ACCESSORY_TOOLBAR, false)
     fun setAccessoryToolbarEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_ACCESSORY_TOOLBAR, v).apply()
 
     // --- Layout Editor (Resize Everything) ---
-    fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 45).coerceIn(32, 58)
+    fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 42).coerceIn(32, 58)
     fun setKeyHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_HEIGHT_DP, dp.coerceIn(32, 58)).apply()
 
-    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 11).coerceIn(2, 16)
+    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 16)
     fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 16)).apply()
 
-    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 5).coerceIn(2, 12) / 2f
+    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 6).coerceIn(2, 12) / 2f
     fun setKeyGapHDp(context: Context, dp: Float) = prefs(context).edit().putInt(KEY_GAP_H_HALF_DP, (dp * 2f).toInt().coerceIn(2, 12)).apply()
 
     fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 9).coerceIn(4, 14)
     fun setRowGapVDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_ROW_GAP_V_DP, dp.coerceIn(4, 14)).apply()
 
-    fun getKeyFontSp(context: Context): Int = prefs(context).getInt(KEY_FONT_SP, 22).coerceIn(15, 27)
+    fun getKeyFontSp(context: Context): Int = prefs(context).getInt(KEY_FONT_SP, 21).coerceIn(15, 27)
     fun setKeyFontSp(context: Context, sp: Int) = prefs(context).edit().putInt(KEY_FONT_SP, sp.coerceIn(15, 27)).apply()
 
     fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 38).coerceIn(28, 48)
@@ -235,11 +235,11 @@ object FrostPrefs {
 
     fun resetSizesToDefault(context: Context) {
         prefs(context).edit()
-            .putInt(KEY_HEIGHT_DP, 45)
-            .putInt(KEY_RADIUS_DP, 11)
-            .putInt(KEY_GAP_H_HALF_DP, 5)
+            .putInt(KEY_HEIGHT_DP, 42)
+            .putInt(KEY_RADIUS_DP, 7)
+            .putInt(KEY_GAP_H_HALF_DP, 6)
             .putInt(KEY_ROW_GAP_V_DP, 9)
-            .putInt(KEY_FONT_SP, 22)
+            .putInt(KEY_FONT_SP, 21)
             .putInt(KEY_SUG_HEIGHT_DP, 38)
             .putInt(KEY_BOTTOM_HEIGHT_DP, 36)
             .apply()
@@ -264,7 +264,7 @@ object FrostPrefs {
     fun isLongPressNumbersEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_LONG_PRESS_NUMS, true)
     fun setLongPressNumbersEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_LONG_PRESS_NUMS, v).apply()
 
-    fun isShowSubHintsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SHOW_SUB_HINTS, true)
+    fun isShowSubHintsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SHOW_SUB_HINTS, false)
     fun setShowSubHintsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SHOW_SUB_HINTS, v).apply()
 
     fun isSmartPunctSpaceEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SMART_PUNCT_SPACE, true)
@@ -535,7 +535,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 13)
+        root.put("version", 14)
         root.put("data", data)
         return root.toString(2)
     }

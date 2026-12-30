@@ -79,7 +79,7 @@ class FrostKeyboardService : InputMethodService() {
         val doubleSpacePeriod: Boolean = true,
         val spaceCursorSwipe: Boolean = true,
         val smartFieldAdapt: Boolean = true,
-        val accessoryToolbarEnabled: Boolean = true,
+        val accessoryToolbarEnabled: Boolean = false,
         val autoCap: Boolean = true,
         val snippetsAutoExpand: Boolean = true,
         val autoHideSugBar: Boolean = true,
@@ -87,9 +87,9 @@ class FrostKeyboardService : InputMethodService() {
         val smartPunctSpace: Boolean = true,
         val boldText: Boolean = false,
         val isLight: Boolean = false,
-        val isIosPro: Boolean = true,
+        val isIosPro: Boolean = false,
         val isCupertino: Boolean = false,
-        val showSubHints: Boolean = true,
+        val showSubHints: Boolean = false,
         val effectiveTheme: String = "Solid",
         val keyFontSp: Float = 21f,
         val sugHeightDp: Int = 38
@@ -1828,28 +1828,28 @@ class FrostKeyboardService : InputMethodService() {
                 }
             }
             else -> {
-                // High-contrast iOS Obsidian visual hierarchy: lush slate letter keys (#3E3F42) vs deeper modifier keys (#2A2B2F)
+                // Exact 1000015794_3.jpg iOS Matte Charcoal keycaps (uniform clean #464648 tone across letters & modifiers)
                 val shadow = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = radiusPx + 0.35f * d
-                    setColor(Color.parseColor("#080A0D"))
+                    cornerRadius = radiusPx + 0.3f * d
+                    setColor(Color.parseColor("#151517"))
                 }
-                val rimTop = if (isAction) Color.parseColor("#3B3D42") else Color.parseColor("#52545A")
-                val rimBot = if (isAction) Color.parseColor("#242529") else Color.parseColor("#353639")
+                val rimTop = if (isAction) Color.parseColor("#505053") else Color.parseColor("#525255")
+                val rimBot = if (isAction) Color.parseColor("#424244") else Color.parseColor("#434345")
                 val rim = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(rimTop, rimBot)).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = radiusPx
                 }
-                val faceTop = if (isAction) Color.parseColor("#2C2D31") else Color.parseColor("#404145")
-                val faceBot = if (isAction) Color.parseColor("#27282B") else Color.parseColor("#3B3C3F")
+                val faceTop = if (isAction) Color.parseColor("#474749") else Color.parseColor("#48484A")
+                val faceBot = if (isAction) Color.parseColor("#434345") else Color.parseColor("#444446")
                 val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = (radiusPx - 0.2f * d).coerceAtLeast(1f)
                 }
                 LayerDrawable(arrayOf(shadow, rim, face)).apply {
-                    setLayerInset(0, 0, (1.1f * d).toInt(), 0, 0)
-                    setLayerInset(1, 0, 0, 0, (1.0f * d).toInt())
-                    setLayerInset(2, 0, (0.65f * d).toInt(), 0, (1.05f * d).toInt())
+                    setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
+                    setLayerInset(1, 0, 0, 0, (0.9f * d).toInt())
+                    setLayerInset(2, 0, (0.6f * d).toInt(), 0, (1f * d).toInt())
                 }
             }
         }
@@ -1983,9 +1983,9 @@ class FrostKeyboardService : InputMethodService() {
                 SamsungBlurHelper.clearAllBlur(win, rootView)
                 rootView.background = buildSolidDeckDrawable(
                     topCornerPx = topCornerPx,
-                    topColor = Color.parseColor("#101318"),
-                    bottomColor = Color.parseColor("#15181F"),
-                    rimColor = Color.parseColor("#2C313B")
+                    topColor = Color.parseColor("#212123"),
+                    bottomColor = Color.parseColor("#29292B"),
+                    rimColor = Color.parseColor("#3C3C40")
                 )
                 FrostPrefs.setLastBlurStatus(this, "Solid Matte Mode")
             }
@@ -2547,11 +2547,11 @@ class FrostKeyboardService : InputMethodService() {
                 SamsungBlurHelper.clearViewBlur(floatingAccessoryBar)
                 floatingAccessoryBar.background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(Color.parseColor("#1A1E26"), Color.parseColor("#13161C"))
+                    intArrayOf(Color.parseColor("#242427"), Color.parseColor("#1E1E21"))
                 ).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = cornerPx
-                    setStroke((1f * d).toInt().coerceAtLeast(1), Color.parseColor("#303642"))
+                    setStroke((1f * d).toInt().coerceAtLeast(1), Color.parseColor("#3C3C40"))
                 }
             }
         }

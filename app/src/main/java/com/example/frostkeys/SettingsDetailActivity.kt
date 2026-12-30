@@ -224,8 +224,8 @@ class SettingsDetailActivity : AppCompatActivity() {
         val presetCard = addGroupCard()
         val curStyle = FrostPrefs.getLayoutStyle(this)
         val presets = listOf(
-            "iOSPro" to "iOS Pro (Default · Sub-Key Hints & . Key)",
-            "iOS" to "iOS Classic (Clean 4-Row · Squary Keys)",
+            "iOS" to "iOS (Default · Clean 4-Row Matte)",
+            "iOSPro" to "iOS Pro (Sub-Key Hints & . Key)",
             "Cupertino" to "Cupertino (Pill Keys & Wide Symbols)",
             "Compact" to "Compact (Shorter Keys)",
             "NumberRow" to "Full Productivity (Number Row + , .)"
@@ -807,22 +807,39 @@ class SettingsDetailActivity : AppCompatActivity() {
 
     private fun addDivider(parent: LinearLayout) {
         val v = View(this).apply {
-            setBackgroundColor(Color.parseColor("#222227"))
+            setBackgroundColor(Color.parseColor("#2C2C2E"))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
         }
         parent.addView(v)
     }
 
     private fun addSwitchRow(parent: LinearLayout, label: String, initial: Boolean, onChange: (Boolean) -> Unit) {
-        val sw = Switch(this).apply {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(50)
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val tv = TextView(this).apply {
             text = label
             textSize = 15.5f
-            setTextColor(Color.parseColor("#F0F0F5"))
+            setTextColor(Color.parseColor("#FFFFFF"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(12)
+            }
+        }
+        val sw = Switch(this).apply {
             isChecked = initial
-            minHeight = dp(52)
+            text = ""
+            showText = false
+            setTrackResource(R.drawable.ios_switch_track)
+            setThumbResource(R.drawable.ios_switch_thumb)
             setOnCheckedChangeListener { _, checked -> onChange(checked) }
         }
-        parent.addView(sw)
+        row.setOnClickListener { sw.toggle() }
+        row.addView(tv)
+        row.addView(sw)
+        parent.addView(row)
     }
 
     private fun addChoiceRow(parent: LinearLayout, label: String, selected: Boolean, onClick: () -> Unit) {
@@ -837,13 +854,13 @@ class SettingsDetailActivity : AppCompatActivity() {
         val tv = TextView(this).apply {
             text = label
             textSize = 15.5f
-            setTextColor(if (selected) Color.parseColor("#8ED6FF") else Color.parseColor("#E8E8EE"))
+            setTextColor(if (selected) Color.parseColor("#0A84FF") else Color.parseColor("#E8E8EE"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val check = TextView(this).apply {
             text = if (selected) "✓" else ""
             textSize = 17f
-            setTextColor(Color.parseColor("#6EC6FF"))
+            setTextColor(Color.parseColor("#0A84FF"))
         }
         row.addView(tv)
         row.addView(check)
@@ -863,7 +880,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         val t2 = TextView(this).apply {
             text = value
             textSize = 14.5f
-            setTextColor(Color.parseColor("#8ED6FF"))
+            setTextColor(Color.parseColor("#0A84FF"))
         }
         row.addView(t1)
         row.addView(t2)
@@ -891,6 +908,10 @@ class SettingsDetailActivity : AppCompatActivity() {
         val sb = SeekBar(this).apply {
             this.max = (max - min).coerceAtLeast(1)
             progress = (current - min).coerceIn(0, this.max)
+            progressDrawable = getDrawable(R.drawable.ios_seekbar_progress)
+            thumb = getDrawable(R.drawable.ios_seekbar_thumb)
+            splitTrack = false
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, p: Int, fromUser: Boolean) {
                     val v = min + p
@@ -913,8 +934,8 @@ class SettingsDetailActivity : AppCompatActivity() {
             textSize = 14.5f
             setTextColor(
                 when {
-                    isDanger -> Color.parseColor("#FFD6DA")
-                    isFrost -> Color.parseColor("#D8F0FF")
+                    isDanger -> Color.parseColor("#FF453A")
+                    isFrost -> Color.WHITE
                     else -> Color.WHITE
                 }
             )
@@ -990,7 +1011,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         val delBtn = TextView(this).apply {
             text = "✕"
             textSize = 15f
-            setTextColor(Color.parseColor("#FF7A85"))
+            setTextColor(Color.parseColor("#FF453A"))
             setPadding(dp(12), dp(6), dp(6), dp(6))
             setOnClickListener { onDelete() }
         }
