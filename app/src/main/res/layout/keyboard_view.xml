@@ -3,7 +3,7 @@
     android:id="@+id/keyboardRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_keyboard_glass_fallback"
+    android:background="@drawable/bg_keyboard_solid"
     android:orientation="vertical"
     android:paddingStart="4dp"
     android:paddingTop="4dp"
@@ -31,13 +31,13 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="I"
-            android:textColor="#C2FFFFFF"
+            android:textColor="#A4A4AA"
             android:textSize="16sp" />
 
         <View
-            android:layout_width="0.75dp"
+            android:layout_width="0.8dp"
             android:layout_height="20dp"
-            android:background="#22FFFFFF" />
+            android:background="#303034" />
 
         <TextView
             android:id="@+id/sug2"
@@ -51,13 +51,13 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="The"
-            android:textColor="#C2FFFFFF"
+            android:textColor="#A4A4AA"
             android:textSize="16sp" />
 
         <View
-            android:layout_width="0.75dp"
+            android:layout_width="0.8dp"
             android:layout_height="20dp"
-            android:background="#22FFFFFF" />
+            android:background="#303034" />
 
         <TextView
             android:id="@+id/sug3"
@@ -71,7 +71,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="I'm"
-            android:textColor="#C2FFFFFF"
+            android:textColor="#A4A4AA"
             android:textSize="16sp" />
     </LinearLayout>
 
@@ -90,7 +90,7 @@
             android:layout_marginBottom="10dp"
             android:orientation="horizontal" />
 
-        <!-- Row 2 (9 keys inset horizontally like iOS 26) -->
+        <!-- Row 2 (9 keys inset horizontally) -->
         <LinearLayout
             android:id="@+id/row2"
             android:layout_width="match_parent"
@@ -100,7 +100,7 @@
             android:paddingStart="19dp"
             android:paddingEnd="19dp" />
 
-        <!-- Row 3 (Proportional Shift + wider gap + 7 keys + wider gap + Backspace) -->
+        <!-- Row 3 (Shift + gap + 7 keys + gap + Backspace) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="45dp"
@@ -202,7 +202,7 @@
                     android:paddingEnd="9dp"
                     android:paddingBottom="4dp"
                     android:text="EN"
-                    android:textColor="#88FFFFFF"
+                    android:textColor="#9A9AA0"
                     android:textSize="10sp" />
             </FrameLayout>
 
@@ -217,7 +217,7 @@
                 android:src="@drawable/ic_return" />
         </LinearLayout>
 
-        <!-- Bottom Utility Row (Emoji + Mic seamlessly inside glass) -->
+        <!-- Bottom Utility Row (Emoji + Mic flowing seamlessly to bottom) -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="40dp"

@@ -2,59 +2,45 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <layer-list>
-            <item>
+            <item android:bottom="0.5dp">
                 <shape android:shape="rectangle">
-                    <solid android:color="#66FFFFFF" />
-                    <corners android:radius="11dp" />
-                </shape>
-            </item>
-            <item
-                android:bottom="1dp"
-                android:left="0.5dp"
-                android:right="0.5dp"
-                android:top="0.8dp">
-                <shape android:shape="rectangle">
-                    <gradient
-                        android:angle="270"
-                        android:endColor="#789698A0"
-                        android:startColor="#94B8BAC2" />
-                    <corners android:radius="10.5dp" />
+                    <solid android:color="#646468" />
+                    <corners android:radius="10dp" />
                 </shape>
             </item>
         </layer-list>
     </item>
     <item>
         <layer-list>
-            <!-- Soft bottom depth shadow -->
+            <!-- Soft subtle bottom elevation shadow -->
             <item android:top="1dp">
                 <shape android:shape="rectangle">
-                    <solid android:color="#38000000" />
-                    <corners android:radius="11.5dp" />
+                    <solid android:color="#151517" />
+                    <corners android:radius="10.2dp" />
                 </shape>
             </item>
-            <!-- Glass rim light (brighter at top, fades at bottom) -->
-            <item android:bottom="0.8dp">
+            <!-- Subtle matte top-edge catchlight -->
+            <item android:bottom="0.9dp">
                 <shape android:shape="rectangle">
                     <gradient
                         android:angle="270"
-                        android:centerColor="#1CFFFFFF"
-                        android:endColor="#0AFFFFFF"
-                        android:startColor="#42FFFFFF" />
-                    <corners android:radius="11dp" />
+                        android:centerColor="#464648"
+                        android:centerY="0.18"
+                        android:endColor="#434345"
+                        android:startColor="#525255" />
+                    <corners android:radius="10dp" />
                 </shape>
             </item>
-            <!-- Frosted translucent inner glass body -->
+            <!-- Clean matte charcoal face -->
             <item
-                android:bottom="1.4dp"
-                android:left="0.6dp"
-                android:right="0.6dp"
-                android:top="0.7dp">
+                android:bottom="1dp"
+                android:top="0.6dp">
                 <shape android:shape="rectangle">
                     <gradient
                         android:angle="270"
-                        android:endColor="#38FFFFFF"
-                        android:startColor="#47FFFFFF" />
-                    <corners android:radius="10.4dp" />
+                        android:endColor="#444446"
+                        android:startColor="#48484A" />
+                    <corners android:radius="9.8dp" />
                 </shape>
             </item>
         </layer-list>

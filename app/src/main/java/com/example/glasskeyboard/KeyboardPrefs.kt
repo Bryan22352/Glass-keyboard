@@ -8,8 +8,6 @@ object KeyboardPrefs {
     private const val KEY_HAPTICS = "haptics_enabled"
     private const val KEY_SOUND = "sound_enabled"
     private const val KEY_AUTOCAP = "autocap_enabled"
-    private const val KEY_BLUR_RADIUS = "blur_radius"
-    private const val KEY_TINT_PERCENT = "tint_percent"
     private const val KEY_RECENT_EMOJIS = "recent_emojis"
     private const val KEY_LEARNED_WORDS = "learned_words"
 
@@ -31,14 +29,6 @@ object KeyboardPrefs {
     fun isAutoCapEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTOCAP, true)
     fun setAutoCapEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_AUTOCAP, enabled).apply()
-
-    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 90)
-    fun setBlurRadius(context: Context, radius: Int) =
-        prefs(context).edit().putInt(KEY_BLUR_RADIUS, radius.coerceIn(0, 140)).apply()
-
-    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 48)
-    fun setTintPercent(context: Context, percent: Int) =
-        prefs(context).edit().putInt(KEY_TINT_PERCENT, percent.coerceIn(15, 85)).apply()
 
     fun getRecentEmojis(context: Context): MutableList<String> {
         val raw = prefs(context).getString(KEY_RECENT_EMOJIS, "") ?: ""
