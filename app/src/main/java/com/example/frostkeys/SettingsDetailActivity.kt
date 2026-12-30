@@ -46,21 +46,50 @@ class SettingsDetailActivity : AppCompatActivity() {
     private var currentPage = PAGE_LANGUAGES
     private var previewPool: SoundPool? = null
 
+    private var pendingSoundTarget = "letter"
+
     private val importSoundLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
             val uri = res.data?.data ?: return@registerForActivityResult
             try {
-                val dest = File(filesDir, "custom_ios_click.wav")
+                val fileName = when (pendingSoundTarget) {
+                    "delete" -> "custom_ios_delete.wav"
+                    "modifier" -> "custom_ios_modifier.wav"
+                    else -> "custom_ios_click.wav"
+                }
+                val dest = File(filesDir, fileName)
                 contentResolver.openInputStream(uri)?.use { input ->
                     dest.outputStream().use { output -> input.copyTo(output) }
                 }
-                FrostPrefs.setCustomSoundPath(this, dest.absolutePath)
+                when (pendingSoundTarget) {
+                    "delete" -> FrostPrefs.setCustomDeleteSoundPath(this, dest.absolutePath)
+                    "modifier" -> FrostPrefs.setCustomModSoundPath(this, dest.absolutePath)
+                    else -> FrostPrefs.setCustomSoundPath(this, dest.absolutePath)
+                }
                 FrostPrefs.setSoundPack(this, "custom")
                 FrostPrefs.setSoundEnabled(this, true)
-                Toast.makeText(this, "Custom iOS sound imported!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Custom $pendingSoundTarget sound imported!", Toast.LENGTH_SHORT).show()
                 renderCurrentPage()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not import sound file", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private val importUiFontLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val uri = res.data?.data ?: return@registerForActivityResult
+            try {
+                val dest = File(filesDir, "custom_ui_font.ttf")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                FrostPrefs.setCustomUiFontPath(this, dest.absolutePath)
+                FrostPrefs.setFontStyle(this, "custom")
+                Toast.makeText(this, "Custom font applied!", Toast.LENGTH_SHORT).show()
+                renderCurrentPage()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not import font file", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -151,6 +180,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             PAGE_PRIVACY -> buildPrivacyPage()
             PAGE_BACKUP -> buildBackupPage()
         }
+        FrostFontHelper.applyToHierarchy(window.decorView, this)
     }
 
     // --- 1. LANGUAGES ---
@@ -194,9 +224,10 @@ class SettingsDetailActivity : AppCompatActivity() {
         val presetCard = addGroupCard()
         val curStyle = FrostPrefs.getLayoutStyle(this)
         val presets = listOf(
-            "iOS" to "iOS Classic (Default · Squary Keys)",
-            "Cupertino" to "Cupertino (Video Layout · Pill Keys & Wide Symbols)",
-            "Compact" to "Compact (Shorter keys)",
+            "iOSPro" to "iOS Pro (Default · Sub-Key Hints & . Key)",
+            "iOS" to "iOS Classic (Clean 4-Row · Squary Keys)",
+            "Cupertino" to "Cupertino (Pill Keys & Wide Symbols)",
+            "Compact" to "Compact (Shorter Keys)",
             "NumberRow" to "Full Productivity (Number Row + , .)"
         )
         presets.forEachIndexed { i, (key, title) ->
@@ -210,8 +241,20 @@ class SettingsDetailActivity : AppCompatActivity() {
 
         addSectionLabel("INPUT OPTIONS")
         val optCard = addGroupCard()
+        addSwitchRow(optCard, "Floating Accessory Toolbar (✓  ⌄  ⌃)", FrostPrefs.isAccessoryToolbarEnabled(this)) {
+            FrostPrefs.setAccessoryToolbarEnabled(this, it)
+        }
+        addDivider(optCard)
         addSwitchRow(optCard, "Auto-Adjust to Typing Field (Email, URL, Number, Search)", FrostPrefs.isSmartFieldAdaptEnabled(this)) {
             FrostPrefs.setSmartFieldAdaptEnabled(this, it)
+        }
+        addDivider(optCard)
+        addSwitchRow(optCard, "Show Sub-Key Hints (1–0, À, SS, Ł, Ž, Ç, Ñ)", FrostPrefs.isShowSubHintsEnabled(this)) {
+            FrostPrefs.setShowSubHintsEnabled(this, it)
+        }
+        addDivider(optCard)
+        addSwitchRow(optCard, "Long-Press Keys for Hints & Numbers", FrostPrefs.isLongPressNumbersEnabled(this)) {
+            FrostPrefs.setLongPressNumbersEnabled(this, it)
         }
         addDivider(optCard)
         addSwitchRow(optCard, "Dedicated Number Row (1–0)", FrostPrefs.isShowNumberRow(this)) {
@@ -303,6 +346,14 @@ class SettingsDetailActivity : AppCompatActivity() {
 
         addSectionLabel("SMART TYPING")
         val typeCard = addGroupCard()
+        addSwitchRow(typeCard, "Auto-Hide Suggestion Bar When Empty", FrostPrefs.isAutoHideSugBarEnabled(this)) {
+            FrostPrefs.setAutoHideSugBarEnabled(this, it)
+        }
+        addDivider(typeCard)
+        addSwitchRow(typeCard, "Smart Punctuation Spacing (word. instead of word .)", FrostPrefs.isSmartPunctSpaceEnabled(this)) {
+            FrostPrefs.setSmartPunctSpaceEnabled(this, it)
+        }
+        addDivider(typeCard)
         addSwitchRow(typeCard, "Live Word Predictions (Animated Bar)", FrostPrefs.isPredictionsEnabled(this)) {
             FrostPrefs.setPredictionsEnabled(this, it)
         }
@@ -337,6 +388,44 @@ class SettingsDetailActivity : AppCompatActivity() {
                 FrostPrefs.setThemeMode(this, key)
                 renderCurrentPage()
             }
+        }
+
+        addSectionLabel("FONT & TYPOGRAPHY")
+        val fontCard = addGroupCard()
+        val curFont = FrostPrefs.getFontStyle(this)
+        val hasCustomUiFont = FrostPrefs.getCustomUiFontPath(this).let { it.isNotBlank() && File(it).exists() }
+        val bundledIosLabel = if (FrostFontHelper.hasBundledIosFont(this)) {
+            "iOS Font (Bundled Inter / SF Style ✓)"
+        } else {
+            "iOS Style (Clean Sans)"
+        }
+        val fonts = listOf(
+            "ios" to bundledIosLabel,
+            "system" to "Android System Font",
+            "custom" to if (hasCustomUiFont) "Custom Imported Font ✓" else "Custom Font (Import .ttf below)"
+        )
+        fonts.forEachIndexed { idx, (key, title) ->
+            if (idx > 0) addDivider(fontCard)
+            addChoiceRow(fontCard, title, curFont == key) {
+                if (key == "custom" && !hasCustomUiFont) {
+                    Toast.makeText(this, "Tap 'Import Custom Font (.ttf / .otf)' below first", Toast.LENGTH_SHORT).show()
+                } else {
+                    FrostPrefs.setFontStyle(this, key)
+                    renderCurrentPage()
+                }
+            }
+        }
+        addDivider(fontCard)
+        addSwitchRow(fontCard, "Bold Text (App & Keyboard)", FrostPrefs.isBoldTextEnabled(this)) {
+            FrostPrefs.setBoldTextEnabled(this, it)
+            renderCurrentPage()
+        }
+        addActionButton("Import Custom Font (.ttf / .otf)", isFrost = true) {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            importUiFontLauncher.launch(intent)
         }
 
         addSectionLabel("iOS EMOJIS")
@@ -398,7 +487,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         val curPack = FrostPrefs.getSoundPack(this)
         val hasCustom = FrostPrefs.getCustomSoundPath(this).let { it.isNotBlank() && File(it).exists() }
         val packs = listOf(
-            "ios" to "iOS Crisp Tock (Dry Percussive)",
+            "ios" to "iOS Authentic Tock (Every Key)",
             "soft" to "Soft Tactile Tap",
             "mech" to "Creamy Thock",
             "custom" to if (hasCustom) "Custom Imported Sound ✓" else "Custom Sound (Not imported yet)"
@@ -416,7 +505,24 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
         }
 
-        addActionButton("Import Custom iOS Sound (.wav / .ogg / .mp3)", isFrost = true) {
+        addActionButton("Import Letter Click Sound (.wav / .ogg / .mp3)", isFrost = true) {
+            pendingSoundTarget = "letter"
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "audio/*"
+            }
+            importSoundLauncher.launch(intent)
+        }
+        addActionButton("Import Delete / Backspace Sound (.wav / .ogg / .mp3)") {
+            pendingSoundTarget = "delete"
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "audio/*"
+            }
+            importSoundLauncher.launch(intent)
+        }
+        addActionButton("Import Space / Modifier Sound (.wav / .ogg / .mp3)") {
+            pendingSoundTarget = "modifier"
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "audio/*"
@@ -638,6 +744,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         addSectionLabel("RESET")
         addActionButton("Factory Reset All Settings", isDanger = true) {
             FrostPrefs.factoryReset(this)
+            FrostFontHelper.invalidateCache()
             Toast.makeText(this, "All settings reset to factory defaults", Toast.LENGTH_SHORT).show()
             renderCurrentPage()
         }

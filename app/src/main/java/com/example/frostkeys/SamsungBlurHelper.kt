@@ -202,4 +202,97 @@ object SamsungBlurHelper {
             false
         }
     }
+
+    fun clearViewBlur(targetView: View) {
+        ensureHiddenApiExemption()
+        clearSemBlur(targetView)
+    }
+
+    fun applyFloatingPillBlur(
+        context: Context,
+        pillView: View,
+        blurRadius: Int,
+        tintPercent: Int,
+        cornerPx: Float,
+        isLight: Boolean
+    ) {
+        ensureHiddenApiExemption()
+        val d = context.resources.displayMetrics.density
+        val tintAlpha = ((tintPercent / 100f) * 255f).toInt().coerceIn(65, 235)
+        val tintColor = if (isLight) {
+            Color.argb(tintAlpha, 244, 246, 250)
+        } else {
+            Color.argb(tintAlpha, 22, 24, 30)
+        }
+        val strokeColor = if (isLight) Color.argb(155, 255, 255, 255) else Color.argb(72, 255, 255, 255)
+
+        val applied = tryApplyUniformSemBlur(pillView, blurRadius, tintColor, cornerPx)
+        if (applied) {
+            pillView.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = cornerPx
+                setColor(Color.TRANSPARENT)
+                setStroke((1f * d).toInt().coerceAtLeast(1), strokeColor)
+            }
+        } else {
+            clearSemBlur(pillView)
+            val safeAlpha = ((tintPercent.coerceAtLeast(80) / 100f) * 255f).toInt().coerceIn(195, 248)
+            pillView.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = cornerPx
+                setColor(
+                    if (isLight) Color.argb(safeAlpha, 242, 244, 248)
+                    else Color.argb(safeAlpha, 28, 30, 36)
+                )
+                setStroke((1f * d).toInt().coerceAtLeast(1), strokeColor)
+            }
+        }
+    }
+
+    private fun tryApplyUniformSemBlur(
+        view: View,
+        blurRadius: Int,
+        tintColor: Int,
+        cornerPx: Float
+    ): Boolean {
+        return try {
+            val semBlurInfoClass = Class.forName("android.view.SemBlurInfo")
+            val builderClass = Class.forName("android.view.SemBlurInfo\$Builder")
+            val ctor = builderClass.getDeclaredConstructor(Int::class.javaPrimitiveType)
+            ctor.isAccessible = true
+            val builder = ctor.newInstance(0)
+
+            builderClass.getMethod("setRadius", Int::class.javaPrimitiveType)
+                .invoke(builder, blurRadius.coerceIn(20, 200))
+
+            try {
+                builderClass.getMethod("setBackgroundColor", Int::class.javaPrimitiveType)
+                    .invoke(builder, tintColor)
+            } catch (_: Throwable) {
+            }
+
+            try {
+                builderClass.getMethod("setBackgroundCornerRadius", Float::class.javaPrimitiveType)
+                    .invoke(builder, cornerPx)
+            } catch (_: Throwable) {
+                try {
+                    builderClass.getMethod(
+                        "setBackgroundCornerRadius",
+                        Float::class.javaPrimitiveType,
+                        Float::class.javaPrimitiveType,
+                        Float::class.javaPrimitiveType,
+                        Float::class.javaPrimitiveType
+                    ).invoke(builder, cornerPx, cornerPx, cornerPx, cornerPx)
+                } catch (_: Throwable) {
+                }
+            }
+
+            val blurInfo = builderClass.getMethod("build").invoke(builder)
+            val setBlurMethod = View::class.java.getMethod("semSetBlurInfo", semBlurInfoClass)
+            setBlurMethod.invoke(view, blurInfo)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 }

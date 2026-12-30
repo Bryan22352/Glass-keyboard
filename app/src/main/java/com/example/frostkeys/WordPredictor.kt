@@ -6,6 +6,7 @@ class WordPredictor(private val context: Context) {
 
     data class SuggestionResult(
         val items: List<String>,
+        val hasSuggestions: Boolean,
         val isTypingWord: Boolean,
         val rawTypedWord: String
     )
@@ -104,6 +105,9 @@ class WordPredictor(private val context: Context) {
         "congrats birthday party frost keys star cupertino"
     ).split(" ").distinct()
 
+    private val dictByFirstChar: Map<Char, List<Pair<String, String>>> =
+        baseDictionary.map { it to it.lowercase() }.groupBy { it.second[0] }
+
     private val nextWordMap: Map<String, List<String>> = mapOf(
         "i" to listOf("am", "have", "think"),
         "i'm" to listOf("on", "not", "going"),
@@ -138,22 +142,53 @@ class WordPredictor(private val context: Context) {
         "hello" to listOf("there", "everyone", "how")
     )
 
+    @Volatile private var cachedPredictionsEnabled: Boolean = true
+    @Volatile private var cachedAutoHideEmpty: Boolean = true
+    @Volatile private var cachedSnippets: Map<String, String> = emptyMap()
+    @Volatile private var cachedLearnedWords: List<Pair<String, String>> = emptyList()
+
+    init {
+        refreshCache()
+    }
+
+    fun refreshCache() {
+        cachedPredictionsEnabled = FrostPrefs.isPredictionsEnabled(context)
+        cachedAutoHideEmpty = FrostPrefs.isAutoHideSugBarEnabled(context)
+        cachedSnippets = FrostPrefs.getSnippets(context)
+        cachedLearnedWords = FrostPrefs.getLearnedWords(context)
+            .map { it to it.lowercase() }
+            .sortedBy { it.first.length }
+    }
+
     fun learn(word: String) {
         FrostPrefs.learnWord(context, word)
+        val clean = word.trim()
+        if (clean.length in 2..24 && clean.all { it.isLetter() || it == '\'' }) {
+            val lower = clean.lowercase()
+            if (cachedLearnedWords.none { it.second == lower }) {
+                cachedLearnedWords = (cachedLearnedWords + (clean to lower)).sortedBy { it.first.length }
+            }
+        }
     }
 
     fun findExactSnippet(word: String): String? {
         if (word.isBlank()) return null
-        val snippets = FrostPrefs.getSnippets(context)
-        return snippets[word.lowercase()] ?: snippets[word]
+        val snips = cachedSnippets
+        return snips[word.lowercase()] ?: snips[word]
     }
 
     fun getSuggestionResult(textBeforeCursor: String): SuggestionResult {
-        if (!FrostPrefs.isPredictionsEnabled(context)) {
-            return SuggestionResult(listOf("", "", ""), false, "")
+        if (!cachedPredictionsEnabled) {
+            return SuggestionResult(listOf("", "", ""), false, false, "")
         }
+
+        // Empty text field: collapse suggestion bar cleanly when Auto-Hide is ON!
         if (textBeforeCursor.isBlank()) {
-            return SuggestionResult(defaultStart, false, "")
+            return if (cachedAutoHideEmpty) {
+                SuggestionResult(listOf("", "", ""), false, false, "")
+            } else {
+                SuggestionResult(defaultStart, true, false, "")
+            }
         }
 
         val lastChar = textBeforeCursor.last()
@@ -161,61 +196,83 @@ class WordPredictor(private val context: Context) {
             val prevWord = extractLastWord(textBeforeCursor.trimEnd { !it.isLetter() && it != '\'' })
             if (prevWord.isNotEmpty()) {
                 val mapped = nextWordMap[prevWord.lowercase()]
-                if (mapped != null) return SuggestionResult(mapped, false, "")
+                if (mapped != null) return SuggestionResult(mapped, true, false, "")
             }
-            return SuggestionResult(defaultStart, false, "")
+            return if (cachedAutoHideEmpty) {
+                SuggestionResult(listOf("", "", ""), false, false, "")
+            } else {
+                SuggestionResult(defaultStart, true, false, "")
+            }
         }
 
         val currentPrefix = extractLastWord(textBeforeCursor)
-        if (currentPrefix.isEmpty()) return SuggestionResult(defaultStart, false, "")
+        if (currentPrefix.isEmpty()) {
+            return if (cachedAutoHideEmpty) {
+                SuggestionResult(listOf("", "", ""), false, false, "")
+            } else {
+                SuggestionResult(defaultStart, true, false, "")
+            }
+        }
 
         val lowerPrefix = currentPrefix.lowercase()
+        val firstChar = lowerPrefix[0]
         val isCapitalized = currentPrefix[0].isUpperCase()
         val isAllCaps = currentPrefix.length > 1 && currentPrefix.all { !it.isLetter() || it.isUpperCase() }
 
-        val predictions = LinkedHashSet<String>()
+        val predictions = LinkedHashSet<String>(4)
 
-        // Snippets first
-        val snippets = FrostPrefs.getSnippets(context)
-        snippets[lowerPrefix]?.let { predictions.add(it) }
-        snippets.entries.asSequence()
-            .filter { it.key.lowercase().startsWith(lowerPrefix) && it.key.lowercase() != lowerPrefix }
-            .take(1)
-            .forEach { predictions.add(it.value) }
-
-        // Learned words
-        FrostPrefs.getLearnedWords(context).asSequence()
-            .filter { it.lowercase().startsWith(lowerPrefix) && it.lowercase() != lowerPrefix }
-            .sortedBy { it.length }
-            .take(2)
-            .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
-
-        // Dictionary prefix matches (excluding exact prefix duplicate so slot 1 shows quoted typed word, slots 2 & 3 show real completions!)
-        baseDictionary.asSequence()
-            .filter { it.lowercase().startsWith(lowerPrefix) && it.lowercase() != lowerPrefix }
-            .take(5)
-            .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
-
-        // Single-char typo fallback
-        if (predictions.size < 2 && lowerPrefix.length >= 2) {
-            baseDictionary.asSequence()
-                .filter {
-                    val lw = it.lowercase()
-                    lw != lowerPrefix &&
-                        lw.length in (lowerPrefix.length - 1)..(lowerPrefix.length + 2) &&
-                        lw.startsWith(lowerPrefix[0]) &&
-                        editDistance(lw, lowerPrefix) <= 1
+        val snips = cachedSnippets
+        snips[lowerPrefix]?.let { predictions.add(it) }
+        if (predictions.size < 2) {
+            for ((k, v) in snips) {
+                val lk = k.lowercase()
+                if (lk.startsWith(lowerPrefix) && lk != lowerPrefix) {
+                    predictions.add(v)
+                    break
                 }
-                .take(3)
-                .forEach { predictions.add(formatCase(it, isCapitalized, isAllCaps)) }
+            }
         }
 
-        // Slot 1 is curly-quoted typed word (just like video_1.mp4: “hehe”, “h”), Slots 2 & 3 are top predictions
+        if (predictions.size < 2) {
+            for ((orig, low) in cachedLearnedWords) {
+                if (low.startsWith(lowerPrefix) && low != lowerPrefix) {
+                    predictions.add(formatCase(orig, isCapitalized, isAllCaps))
+                    if (predictions.size >= 2) break
+                }
+            }
+        }
+
+        val bucket = dictByFirstChar[firstChar]
+        if (bucket != null && predictions.size < 2) {
+            for ((orig, low) in bucket) {
+                if (low.startsWith(lowerPrefix) && low != lowerPrefix) {
+                    predictions.add(formatCase(orig, isCapitalized, isAllCaps))
+                    if (predictions.size >= 2) break
+                }
+            }
+        }
+
+        if (bucket != null && predictions.size < 2 && lowerPrefix.length >= 2) {
+            val minLen = lowerPrefix.length - 1
+            val maxLen = lowerPrefix.length + 2
+            for ((orig, low) in bucket) {
+                if (low != lowerPrefix && low.length in minLen..maxLen && editDistance(low, lowerPrefix) <= 1) {
+                    predictions.add(formatCase(orig, isCapitalized, isAllCaps))
+                    if (predictions.size >= 2) break
+                }
+            }
+        }
+
+        // If user typed something with ZERO matching word suggestions and Auto-Hide is ON -> smoothly slide bar down!
+        if (predictions.isEmpty() && cachedAutoHideEmpty) {
+            return SuggestionResult(listOf("", "", ""), false, true, currentPrefix)
+        }
+
         val predList = predictions.toList()
         val slot1 = "\u201C$currentPrefix\u201D"
         val slot2 = predList.getOrElse(0) { "" }
         val slot3 = predList.getOrElse(1) { "" }
-        return SuggestionResult(listOf(slot1, slot2, slot3), true, currentPrefix)
+        return SuggestionResult(listOf(slot1, slot2, slot3), true, true, currentPrefix)
     }
 
     fun extractCurrentWord(textBeforeCursor: String): String {

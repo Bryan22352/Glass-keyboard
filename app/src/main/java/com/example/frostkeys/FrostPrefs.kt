@@ -19,6 +19,7 @@ object FrostPrefs {
     private const val KEY_DOUBLE_SPACE_PERIOD = "double_space_period"
     private const val KEY_SPACE_CURSOR = "space_cursor_swipe"
     private const val KEY_SMART_FIELD_ADAPT = "smart_field_adapt"
+    private const val KEY_ACCESSORY_TOOLBAR = "accessory_toolbar_enabled"
 
     // Layout Editor (Resize Everything)
     private const val KEY_HEIGHT_DP = "key_height_dp"
@@ -34,6 +35,10 @@ object FrostPrefs {
     private const val KEY_AUTOCAP = "autocap_enabled"
     private const val KEY_PREDICTIONS = "predictions_enabled"
     private const val KEY_LEARN_WORDS = "learn_words_enabled"
+    private const val KEY_AUTO_HIDE_SUG_BAR = "auto_hide_sug_bar"
+    private const val KEY_LONG_PRESS_NUMS = "long_press_top_numbers"
+    private const val KEY_SHOW_SUB_HINTS = "show_sub_key_hints"
+    private const val KEY_SMART_PUNCT_SPACE = "smart_punct_space"
     private const val KEY_OTP_ENABLED = "otp_pill_enabled"
     private const val KEY_OTP_AUTO_DISMISS = "otp_auto_dismiss"
     private const val KEY_LATEST_OTP = "latest_otp_code"
@@ -46,11 +51,16 @@ object FrostPrefs {
     private const val KEY_LAST_BLUR_STATUS = "last_blur_status"
     private const val KEY_IOS_EMOJI_ENABLED = "ios_emoji_enabled"
     private const val KEY_CUSTOM_EMOJI_FONT = "custom_emoji_font_path"
+    private const val KEY_FONT_STYLE = "ui_font_style"
+    private const val KEY_CUSTOM_UI_FONT = "custom_ui_font_path"
+    private const val KEY_BOLD_TEXT = "bold_text_enabled"
 
     // Sound & Vibration
     private const val KEY_SOUND_ENABLED = "sound_enabled"
     private const val KEY_SOUND_PACK = "sound_pack"
     private const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
+    private const val KEY_CUSTOM_DELETE_SOUND_PATH = "custom_delete_sound_path"
+    private const val KEY_CUSTOM_MOD_SOUND_PATH = "custom_mod_sound_path"
     private const val KEY_SOUND_VOL = "sound_volume"
     private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
     private const val KEY_VIB_MS = "vibration_ms"
@@ -113,24 +123,38 @@ object FrostPrefs {
         return next
     }
 
-    // --- Layout & Input (Default remains "iOS", optional "Cupertino" matches video_1.mp4!) ---
-    fun getLayoutStyle(context: Context): String = prefs(context).getString(KEY_LAYOUT_STYLE, "iOS") ?: "iOS"
+    // --- Layout & Input ("iOSPro" matches 1000015952.jpg with sub-key hints + period key + plush squircle keys!) ---
+    fun getLayoutStyle(context: Context): String = prefs(context).getString(KEY_LAYOUT_STYLE, "iOSPro") ?: "iOSPro"
+
+    fun isIosProLayout(context: Context): Boolean = getLayoutStyle(context) == "iOSPro"
 
     fun isCupertinoVideoLayout(context: Context): Boolean = getLayoutStyle(context) == "Cupertino"
 
     fun getLayoutDisplayLabel(context: Context): String = when (getLayoutStyle(context)) {
+        "iOSPro" -> "iOS Pro"
         "Cupertino" -> "Cupertino"
         "Compact" -> "Compact"
         "NumberRow" -> "Number Row"
-        else -> "iOS"
+        else -> "iOS Classic"
     }
 
     fun setLayoutStyle(context: Context, style: String) {
         prefs(context).edit().putString(KEY_LAYOUT_STYLE, style).apply()
         when (style) {
+            "iOSPro" -> {
+                setShowNumberRow(context, false)
+                setShowCommaPeriod(context, false)
+                setShowSubHintsEnabled(context, true)
+                setKeyHeightDp(context, 45)
+                setKeyRadiusDp(context, 11)
+                setKeyGapHDp(context, 2.5f)
+                setRowGapVDp(context, 9)
+                setKeyFontSp(context, 22)
+            }
             "iOS" -> {
                 setShowNumberRow(context, false)
                 setShowCommaPeriod(context, false)
+                setShowSubHintsEnabled(context, false)
                 setKeyHeightDp(context, 42)
                 setKeyRadiusDp(context, 7)
                 setKeyGapHDp(context, 3.0f)
@@ -140,6 +164,7 @@ object FrostPrefs {
             "Cupertino" -> {
                 setShowNumberRow(context, false)
                 setShowCommaPeriod(context, false)
+                setShowSubHintsEnabled(context, false)
                 setKeyHeightDp(context, 44)
                 setKeyRadiusDp(context, 11)
                 setKeyGapHDp(context, 2.5f)
@@ -158,6 +183,7 @@ object FrostPrefs {
             "NumberRow" -> {
                 setShowNumberRow(context, true)
                 setShowCommaPeriod(context, true)
+                setShowSubHintsEnabled(context, false)
                 setKeyHeightDp(context, 40)
                 setKeyRadiusDp(context, 7)
                 setKeyGapHDp(context, 2.5f)
@@ -182,20 +208,23 @@ object FrostPrefs {
     fun isSmartFieldAdaptEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SMART_FIELD_ADAPT, true)
     fun setSmartFieldAdaptEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SMART_FIELD_ADAPT, v).apply()
 
+    fun isAccessoryToolbarEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ACCESSORY_TOOLBAR, true)
+    fun setAccessoryToolbarEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_ACCESSORY_TOOLBAR, v).apply()
+
     // --- Layout Editor (Resize Everything) ---
-    fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 42).coerceIn(32, 58)
+    fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 45).coerceIn(32, 58)
     fun setKeyHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_HEIGHT_DP, dp.coerceIn(32, 58)).apply()
 
-    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 16)
+    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 11).coerceIn(2, 16)
     fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 16)).apply()
 
-    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 6).coerceIn(2, 12) / 2f
+    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 5).coerceIn(2, 12) / 2f
     fun setKeyGapHDp(context: Context, dp: Float) = prefs(context).edit().putInt(KEY_GAP_H_HALF_DP, (dp * 2f).toInt().coerceIn(2, 12)).apply()
 
     fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 9).coerceIn(4, 14)
     fun setRowGapVDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_ROW_GAP_V_DP, dp.coerceIn(4, 14)).apply()
 
-    fun getKeyFontSp(context: Context): Int = prefs(context).getInt(KEY_FONT_SP, 21).coerceIn(15, 27)
+    fun getKeyFontSp(context: Context): Int = prefs(context).getInt(KEY_FONT_SP, 22).coerceIn(15, 27)
     fun setKeyFontSp(context: Context, sp: Int) = prefs(context).edit().putInt(KEY_FONT_SP, sp.coerceIn(15, 27)).apply()
 
     fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 38).coerceIn(28, 48)
@@ -206,11 +235,11 @@ object FrostPrefs {
 
     fun resetSizesToDefault(context: Context) {
         prefs(context).edit()
-            .putInt(KEY_HEIGHT_DP, 42)
-            .putInt(KEY_RADIUS_DP, 7)
-            .putInt(KEY_GAP_H_HALF_DP, 6)
+            .putInt(KEY_HEIGHT_DP, 45)
+            .putInt(KEY_RADIUS_DP, 11)
+            .putInt(KEY_GAP_H_HALF_DP, 5)
             .putInt(KEY_ROW_GAP_V_DP, 9)
-            .putInt(KEY_FONT_SP, 21)
+            .putInt(KEY_FONT_SP, 22)
             .putInt(KEY_SUG_HEIGHT_DP, 38)
             .putInt(KEY_BOTTOM_HEIGHT_DP, 36)
             .apply()
@@ -228,6 +257,18 @@ object FrostPrefs {
 
     fun isLearnWordsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_LEARN_WORDS, true)
     fun setLearnWordsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_LEARN_WORDS, v).apply()
+
+    fun isAutoHideSugBarEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_HIDE_SUG_BAR, true)
+    fun setAutoHideSugBarEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_AUTO_HIDE_SUG_BAR, v).apply()
+
+    fun isLongPressNumbersEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_LONG_PRESS_NUMS, true)
+    fun setLongPressNumbersEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_LONG_PRESS_NUMS, v).apply()
+
+    fun isShowSubHintsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SHOW_SUB_HINTS, true)
+    fun setShowSubHintsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SHOW_SUB_HINTS, v).apply()
+
+    fun isSmartPunctSpaceEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SMART_PUNCT_SPACE, true)
+    fun setSmartPunctSpaceEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SMART_PUNCT_SPACE, v).apply()
 
     fun isOtpEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_OTP_ENABLED, true)
     fun setOtpEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_OTP_ENABLED, v).apply()
@@ -307,6 +348,21 @@ object FrostPrefs {
     fun getCustomEmojiFontPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_EMOJI_FONT, "") ?: ""
     fun setCustomEmojiFontPath(context: Context, path: String) = prefs(context).edit().putString(KEY_CUSTOM_EMOJI_FONT, path).apply()
 
+    fun getFontStyle(context: Context): String = prefs(context).getString(KEY_FONT_STYLE, "ios") ?: "ios"
+    fun setFontStyle(context: Context, style: String) {
+        prefs(context).edit().putString(KEY_FONT_STYLE, style).apply()
+        FrostFontHelper.invalidateCache()
+    }
+
+    fun getCustomUiFontPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_UI_FONT, "") ?: ""
+    fun setCustomUiFontPath(context: Context, path: String) {
+        prefs(context).edit().putString(KEY_CUSTOM_UI_FONT, path).apply()
+        FrostFontHelper.invalidateCache()
+    }
+
+    fun isBoldTextEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_BOLD_TEXT, false)
+    fun setBoldTextEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_BOLD_TEXT, v).apply()
+
     // --- Sound & Vibration ---
     fun isSoundEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SOUND_ENABLED, true)
     fun setSoundEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SOUND_ENABLED, v).apply()
@@ -323,6 +379,12 @@ object FrostPrefs {
 
     fun getCustomSoundPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_SOUND_PATH, "") ?: ""
     fun setCustomSoundPath(context: Context, path: String) = prefs(context).edit().putString(KEY_CUSTOM_SOUND_PATH, path).apply()
+
+    fun getCustomDeleteSoundPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_DELETE_SOUND_PATH, "") ?: ""
+    fun setCustomDeleteSoundPath(context: Context, path: String) = prefs(context).edit().putString(KEY_CUSTOM_DELETE_SOUND_PATH, path).apply()
+
+    fun getCustomModSoundPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_MOD_SOUND_PATH, "") ?: ""
+    fun setCustomModSoundPath(context: Context, path: String) = prefs(context).edit().putString(KEY_CUSTOM_MOD_SOUND_PATH, path).apply()
 
     fun getSoundVolume(context: Context): Int = prefs(context).getInt(KEY_SOUND_VOL, 82).coerceIn(10, 100)
     fun setSoundVolume(context: Context, vol: Int) = prefs(context).edit().putInt(KEY_SOUND_VOL, vol.coerceIn(10, 100)).apply()
@@ -461,7 +523,7 @@ object FrostPrefs {
         val root = JSONObject()
         val data = JSONObject()
         all.forEach { (k, v) ->
-            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH && k != KEY_CUSTOM_EMOJI_FONT) {
+            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH && k != KEY_CUSTOM_EMOJI_FONT && k != KEY_CUSTOM_UI_FONT && k != KEY_CUSTOM_DELETE_SOUND_PATH && k != KEY_CUSTOM_MOD_SOUND_PATH) {
                 val entry = JSONObject()
                 when (v) {
                     is Boolean -> { entry.put("t", "b"); entry.put("v", v) }
@@ -473,7 +535,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 10)
+        root.put("version", 13)
         root.put("data", data)
         return root.toString(2)
     }

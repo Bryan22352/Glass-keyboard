@@ -140,6 +140,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshDashboardValues()
+        FrostFontHelper.applyToHierarchy(window.decorView, this)
     }
 
     private fun bindRow(viewId: Int, pageKey: String) {

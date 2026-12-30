@@ -1,16 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/keyboardRoot"
+    android:id="@+id/imeOuterRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_keyboard_solid"
+    android:background="@android:color/transparent"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:orientation="vertical"
-    android:paddingStart="5dp"
-    android:paddingTop="3dp"
-    android:paddingEnd="5dp"
-    android:paddingBottom="4dp">
+    android:orientation="vertical">
+
+    <!-- Floating iOS Accessory Toolbar Pill (✓ Done on left | ⌄ Next & ⌃ Previous on right) -->
+    <RelativeLayout
+        android:id="@+id/floatingAccessoryBar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="7dp"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp">
+
+        <ImageButton
+            android:id="@+id/btnToolbarDone"
+            android:layout_width="42dp"
+            android:layout_height="match_parent"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Done"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_toolbar_check" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnToolbarNext"
+                android:layout_width="44dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="2dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Next field"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_toolbar_chevron_down" />
+
+            <ImageButton
+                android:id="@+id/btnToolbarPrev"
+                android:layout_width="44dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Previous field"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_toolbar_chevron_up" />
+        </LinearLayout>
+    </RelativeLayout>
+
+    <LinearLayout
+        android:id="@+id/keyboardRoot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_keyboard_solid"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingStart="5dp"
+        android:paddingTop="3dp"
+        android:paddingEnd="5dp"
+        android:paddingBottom="4dp">
 
     <!-- Top Strip: Animated Suggestions OR Clipboard Pill OR OTP Pill -->
     <FrameLayout
@@ -394,18 +455,18 @@
                     android:textSize="9.5sp" />
             </FrameLayout>
 
-            <TextView
+            <com.example.frostkeys.FrostKeyView
                 android:id="@+id/btnPeriod"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
-                android:layout_weight="1.15"
+                android:layout_weight="0.96"
                 android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="."
                 android:textColor="#FFFFFF"
-                android:textSize="18sp"
+                android:textSize="21sp"
                 android:visibility="gone" />
 
             <!-- Dynamic Field-Adaptive Return / Search / Go / Send / Done / Next Key -->
@@ -695,4 +756,6 @@
                 android:src="@drawable/ic_mic" />
         </RelativeLayout>
     </LinearLayout>
+</LinearLayout>
+
 </LinearLayout>
