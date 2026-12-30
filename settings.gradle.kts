@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "GlassKeyboard"
+rootProject.name = "FrostKeys"
 include(":app")

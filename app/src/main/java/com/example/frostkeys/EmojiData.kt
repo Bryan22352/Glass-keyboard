@@ -1,4 +1,4 @@
-package com.example.glasskeyboard
+package com.example.frostkeys
 
 object EmojiData {
     data class Category(val icon: String, val emojis: List<String>)

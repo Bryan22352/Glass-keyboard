@@ -7,7 +7,7 @@
                 android:centerColor="#14FFFFFF"
                 android:centerY="0.14"
                 android:endColor="#00FFFFFF"
-                android:startColor="#52FFFFFF" />
+                android:startColor="#54FFFFFF" />
             <corners
                 android:bottomLeftRadius="0dp"
                 android:bottomRightRadius="0dp"

@@ -6,15 +6,15 @@
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Glass Keyboard"
+        android:label="Frost Keys"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.GlassKeyboard.Ime">
+        android:theme="@style/Theme.FrostKeys.Ime">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.GlassKeyboard"
+            android:theme="@style/Theme.FrostKeys"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -22,10 +22,16 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".SettingsDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FrostKeys"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
-            android:name=".GlassKeyboardService"
+            android:name=".FrostKeyboardService"
             android:exported="true"
-            android:label="Glass Keyboard"
+            android:label="Frost Keys"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
@@ -33,6 +39,16 @@
             <meta-data
                 android:name="android.view.im"
                 android:resource="@xml/method" />
+        </service>
+
+        <service
+            android:name=".OtpNotificationListener"
+            android:exported="true"
+            android:label="Frost Keys OTP Auto-Detect"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

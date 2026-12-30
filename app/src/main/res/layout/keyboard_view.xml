@@ -12,7 +12,7 @@
     android:paddingEnd="5dp"
     android:paddingBottom="4dp">
 
-    <!-- Top Bar: Switches cleanly between 3-slot Suggestions and Swipeable Clipboard Pill -->
+    <!-- Top Strip: Suggestions OR Clipboard Pill OR OTP Pill -->
     <FrameLayout
         android:id="@+id/suggestionBar"
         android:layout_width="match_parent"
@@ -20,7 +20,7 @@
         android:layout_marginBottom="4dp"
         android:clipChildren="false">
 
-        <!-- Normal 3-Word Suggestion Row -->
+        <!-- 3-Slot Autocomplete + Snippets Row -->
         <LinearLayout
             android:id="@+id/suggestionsRow"
             android:layout_width="match_parent"
@@ -104,7 +104,7 @@
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:layout_marginEnd="8dp"
-                android:contentDescription="Copied item"
+                android:contentDescription="Clipboard"
                 android:src="@drawable/ic_clipboard_blue" />
 
             <TextView
@@ -120,6 +120,51 @@
                 android:textColor="#FFFFFF"
                 android:textSize="14.5sp" />
         </LinearLayout>
+
+        <!-- Auto-Detected OTP Pill (Tap to paste instantly, swipe to dismiss) -->
+        <LinearLayout
+            android:id="@+id/otpPill"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_otp_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:maxWidth="280dp"
+            android:orientation="horizontal"
+            android:paddingStart="13dp"
+            android:paddingEnd="16dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="7dp"
+                android:contentDescription="OTP Code"
+                android:src="@drawable/ic_otp_key" />
+
+            <TextView
+                android:id="@+id/otpPillLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:text="OTP · "
+                android:textColor="#88F5C8"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/otpPillCode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.06"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="15sp" />
+        </LinearLayout>
     </FrameLayout>
 
     <!-- Main Keyboard Container -->
@@ -128,6 +173,15 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
+
+        <!-- Optional Dedicated Number Row -->
+        <LinearLayout
+            android:id="@+id/numberRow"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_marginBottom="7dp"
+            android:orientation="horizontal"
+            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/row1"
@@ -225,6 +279,20 @@
                 android:textColor="#FFFFFF"
                 android:textSize="15.5sp" />
 
+            <TextView
+                android:id="@+id/btnComma"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1.0"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text=","
+                android:textColor="#FFFFFF"
+                android:textSize="19sp"
+                android:visibility="gone" />
+
             <FrameLayout
                 android:id="@+id/btnSpace"
                 android:layout_width="0dp"
@@ -246,6 +314,20 @@
                     android:textColor="#9A9AA0"
                     android:textSize="9.5sp" />
             </FrameLayout>
+
+            <TextView
+                android:id="@+id/btnPeriod"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1.0"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="."
+                android:textColor="#FFFFFF"
+                android:textSize="19sp"
+                android:visibility="gone" />
 
             <ImageButton
                 android:id="@+id/btnReturn"

@@ -1,4 +1,4 @@
-package com.example.glasskeyboard
+package com.example.frostkeys
 
 import android.content.Context
 import android.graphics.Color
@@ -54,14 +54,6 @@ object SamsungBlurHelper {
         }
     }
 
-    /**
-     * Applies glass blur in strict priority:
-     * 1. Samsung One UI native View.semSetBlurInfo (SemBlurInfo.BLUR_MODE_WINDOW)
-     * 2. Standard Android 12+ Cross-Window Blur (setBackgroundBlurRadius + blurBehindRadius)
-     * 3. High-opacity safe frosted fallback (never leaves ugly raw readable bleed-through)
-     *
-     * Returns a short status label for the settings screen.
-     */
     fun applyGlassBlur(
         context: Context,
         win: Window?,
@@ -75,7 +67,6 @@ object SamsungBlurHelper {
         val tintAlpha = ((tintPercent / 100f) * 255f).toInt().coerceIn(55, 238)
         val tintColor = Color.argb(tintAlpha, 22, 23, 27)
 
-        // Tier 1: Samsung One UI native SemBlurInfo (works on One UI 6/7/8 where AOSP IME blur is ignored)
         if (tryApplySamsungSemBlur(targetView, blurRadius, tintColor, topCornerPx)) {
             if (win != null) {
                 win.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -92,7 +83,6 @@ object SamsungBlurHelper {
             return "Active: Samsung One UI Native Blur (SemBlurInfo)"
         }
 
-        // Tier 2: Standard Android 12+ Cross-Window Blur
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         val crossWindowSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             wm?.isCrossWindowBlurEnabled == true
@@ -122,7 +112,6 @@ object SamsungBlurHelper {
             return "Active: Android Window Blur"
         }
 
-        // Tier 3: Safe frosted dark tint fallback (respects user tint but prevents unreadable clear glass)
         clearAllBlur(win, targetView)
         val safeAlpha = ((tintPercent.coerceAtLeast(72) / 100f) * 255f).toInt().coerceIn(180, 245)
         val fallbackBg = GradientDrawable(
@@ -151,21 +140,17 @@ object SamsungBlurHelper {
             val builderClass = Class.forName("android.view.SemBlurInfo\$Builder")
             val ctor = builderClass.getDeclaredConstructor(Int::class.javaPrimitiveType)
             ctor.isAccessible = true
-            // 0 = SemBlurInfo.BLUR_MODE_WINDOW
             val builder = ctor.newInstance(0)
 
-            // setRadius(int)
             builderClass.getMethod("setRadius", Int::class.javaPrimitiveType)
                 .invoke(builder, blurRadius.coerceIn(20, 200))
 
-            // setBackgroundColor(int)
             try {
                 builderClass.getMethod("setBackgroundColor", Int::class.javaPrimitiveType)
                     .invoke(builder, tintColor)
             } catch (_: Throwable) {
             }
 
-            // setBackgroundCornerRadius(topLeft, topRight, bottomLeft, bottomRight) or single float
             val cornerApplied = try {
                 builderClass.getMethod(
                     "setBackgroundCornerRadius",

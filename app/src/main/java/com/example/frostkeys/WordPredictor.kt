@@ -1,4 +1,4 @@
-package com.example.glasskeyboard
+package com.example.frostkeys
 
 import android.content.Context
 
@@ -36,75 +36,66 @@ class WordPredictor(private val context: Context) {
         "under above below near behind beside across along inside outside forward backward " +
         "about above accept account across act action activity actually address admit adult affect " +
         "afford afraid agree ahead allow almost alone already although always amazing among amount " +
-        "analysis animal another answer anyone anything anyway appear apply approach area argue " +
-        "arm around arrive art article artist assume attack attention attorney audience author " +
-        "available avoid away baby back bad bag ball bank bar base beat beautiful because become " +
-        "bed before begin behavior behind believe benefit best better between beyond bill billion " +
-        "bit black blood blue board body book born both box boy break bring brother budget build " +
-        "building business buy call camera campaign cancer candidate capital car card care career " +
-        "carry case catch cause cell center central century certain certainly chair challenge chance " +
-        "change character charge check child choice choose church citizen city civil claim class " +
-        "clear clearly close coach cold collection college color come commercial common community " +
-        "company compare computer concern condition conference Congress consider consumer contain " +
-        "continue control cost could country couple course court cover create crime cultural culture " +
-        "cup current customer cut dark data daughter day dead deal death debate decade decide " +
-        "decision deep defense degree democrat democratic describe design despite detail determine " +
-        "develop development die difference different difficult dinner direction director discover " +
-        "discuss discussion disease doctor dog door down draw dream drive drop drug during each " +
-        "early east easy eat economic economy edge education effect effort eight either election " +
-        "else employee end energy enjoy enough enter entire environment environmental especially " +
-        "establish even evening event ever every everybody everyone everything evidence exactly " +
-        "example executive exist expect experience expert explain eye face fact factor fail fall " +
-        "family far fast father fear federal feel feeling few field fight figure fill film final " +
-        "finally financial find fine finger finish fire firm first fish five floor fly focus follow " +
-        "food foot force foreign forget form former forward four free friend from front full fund " +
-        "future game garden gas general generation get girl give glass go goal good government " +
-        "great green ground group grow growth guess gun guy hair half hand hang happen happy hard " +
-        "have head health hear heart heat heavy help her here herself high him himself his history " +
-        "hit hold home hope hospital hot hotel hour house how however huge human hundred husband " +
-        "idea identify image imagine impact important improve include including increase indeed " +
-        "indicate individual industry information inside instead institution interest interesting " +
-        "international interview into investment involve issue item itself job join just keep key " +
-        "kid kill kind kitchen know knowledge land language large last late later laugh law lawyer " +
-        "lay lead leader learn least leave left leg legal less let letter level lie life light like " +
-        "likely line list listen little live local long look lose loss lot love low machine magazine " +
-        "main maintain major majority make man manage management manager many market marriage " +
-        "material matter may maybe mean measure media medical meet meeting member memory mention " +
-        "message method middle might military million mind minute miss mission model modern moment " +
-        "money month more morning most mother mouth move movement movie much music must myself name " +
-        "nation national natural nature near nearly necessary need network never new news newspaper " +
-        "next nice night none north note nothing notice number occur off offer office officer " +
-        "official often oil okay old once only onto open operation opportunity option order " +
-        "organization other others outside over own owner page pain painting paper parent part " +
-        "participant particular particularly partner party pass past patient pattern pay peace " +
-        "people perform performance perhaps period person personal phone physical pick picture piece " +
-        "place plan plant play player point police policy political politics poor popular population " +
-        "position positive possible power practice prepare present president pressure pretty prevent " +
-        "price private probably problem process produce product production professional professor " +
-        "program project property protect prove provide public pull purpose push put quality " +
-        "question quickly quite race radio raise range rate rather reach read ready real reality " +
-        "realize really reason receive recent recently recognize record red reduce reflect region " +
-        "relate relationship religious remain remember remove report represent require research " +
-        "resource respond response responsibility rest result return reveal rich right rise risk " +
-        "road rock role room rule run safe same save say scene school science scientist score sea " +
-        "season seat second section security see seek seem sell send senior sense series serious " +
-        "serve service set seven several shake share she shoot short shot should shoulder show side " +
-        "sign significant similar simple simply since sing single sister sit site situation six size " +
-        "skill skin small smile social society soldier some somebody someone something sometimes son " +
-        "song soon sort sound source south southern space speak special specific speech spend sport " +
-        "spring staff stage stand standard star start state statement station stay step still stock " +
-        "stop store story strategy street strong structure student study stuff style subject success " +
-        "successful such suddenly suffer suggest summer support sure surface system table take talk " +
-        "task tax teach teacher team technology television tell ten tend term test than thank that " +
-        "their them themselves then theory there these they thing think third this those though " +
-        "thought thousand threat three through throughout throw thus time today together tonight too " +
-        "top total tough toward town trade traditional training travel treat treatment tree trial " +
-        "trip trouble true truth try turn two type under understand unit until upon usually value " +
-        "various very victim view violence visit voice vote wait walk wall want war watch water way " +
-        "weapon wear week weight well west western what whatever when where whether which while " +
-        "white who whole whom whose why wide wife will win wind window wish with within without " +
-        "woman wonder word work worker world worry would write writer wrong yard yeah year yes yet " +
-        "young your yourself bro dude bhai yaar awesome congrats birthday party"
+        "animal another answer anyone anything anyway appear apply approach area argue arm around " +
+        "arrive art article artist assume attack attention available avoid away baby back bad bag " +
+        "ball bank bar base beat beautiful because become bed before begin behavior behind believe " +
+        "benefit best better between beyond bill bit black blood blue board body book born both box " +
+        "boy break bring brother budget build building business buy call camera campaign car card " +
+        "care career carry case catch cause cell center central century certain certainly chair " +
+        "challenge chance change character charge check child choice choose city claim class clear " +
+        "clearly close coach cold collection college color come common community company compare " +
+        "computer concern condition consider contain continue control cost could country couple " +
+        "course court cover create culture cup current customer cut dark data daughter day dead " +
+        "deal death debate decide decision deep defense degree describe design despite detail " +
+        "determine develop die difference different difficult dinner direction discover discuss " +
+        "doctor dog door down draw dream drive drop during each early east easy eat edge education " +
+        "effect effort eight either else end energy enjoy enough enter entire especially establish " +
+        "even evening event ever every everybody everyone everything evidence exactly example exist " +
+        "expect experience expert explain eye face fact factor fail fall family far fast father " +
+        "fear feel feeling few field fight figure fill film final finally financial find fine finger " +
+        "finish fire firm first fish five floor fly focus follow food foot force forget form former " +
+        "forward four free friend from front full fund future game garden gas general get girl give " +
+        "glass go goal good government great green ground group grow growth guess guy hair half hand " +
+        "hang happen happy hard have head health hear heart heat heavy help her here high him his " +
+        "history hit hold home hope hospital hot hotel hour house how however huge human hundred " +
+        "idea identify image imagine impact important improve include increase indeed indicate " +
+        "industry information inside instead interest interesting into involve issue item itself job " +
+        "join just keep key kid kind kitchen know knowledge land language large last late later laugh " +
+        "law lay lead leader learn least leave left leg legal less let letter level lie life light " +
+        "like likely line list listen little live local long look lose loss lot love low machine " +
+        "main maintain major make man manage manager many market marriage material matter may maybe " +
+        "mean measure media meet meeting member memory mention message method middle might million " +
+        "mind minute miss mission model modern moment money month more morning most mother mouth " +
+        "move movement movie much music must myself name nation natural nature near nearly necessary " +
+        "need network never new news next nice night none north note nothing notice number occur off " +
+        "offer office officer official often okay old once only onto open operation option order " +
+        "other others outside over own owner page pain paper parent part partner party pass past " +
+        "patient pattern pay peace people perform perhaps period person personal phone physical pick " +
+        "picture piece place plan plant play player point police poor popular position positive " +
+        "possible power practice prepare present pressure pretty prevent price private probably " +
+        "problem process produce product professional program project property protect prove provide " +
+        "public pull purpose push put quality question quickly quite race radio raise range rate " +
+        "rather reach read ready real reality realize really reason receive recent recently recognize " +
+        "record red reduce reflect region relate remain remember remove report represent require " +
+        "research resource respond response rest result return reveal rich right rise risk road rock " +
+        "role room rule run safe same save say scene school science score sea season seat second " +
+        "section security see seek seem sell send senior sense series serious serve service set seven " +
+        "several shake share she shoot short shot should shoulder show side sign similar simple " +
+        "simply since sing single sister sit site situation six size skill skin small smile social " +
+        "society some somebody someone something sometimes son song soon sort sound source south " +
+        "space speak special specific speech spend sport spring staff stage stand standard star start " +
+        "state statement station stay step still stock stop store story strategy street strong " +
+        "structure student study stuff style subject success successful such suddenly suggest summer " +
+        "support sure surface system table take talk task tax teach teacher team technology tell ten " +
+        "term test than thank that their them themselves then theory there these they thing think " +
+        "third this those though thought thousand three through throw thus time today together " +
+        "tonight too top total tough toward town trade training travel treat tree trial trip trouble " +
+        "true truth try turn two type under understand unit until upon usually value various very " +
+        "view visit voice vote wait walk wall want war watch water way wear week weight well west " +
+        "what whatever when where whether which while white who whole whom whose why wide wife will " +
+        "win wind window wish with within without woman wonder word work worker world worry would " +
+        "write writer wrong yard yeah year yes yet young your yourself bro dude bhai yaar awesome " +
+        "congrats birthday party frost keys"
     ).split(" ").distinct()
 
     private val nextWordMap: Map<String, List<String>> = mapOf(
@@ -141,20 +132,19 @@ class WordPredictor(private val context: Context) {
         "hello" to listOf("there", "everyone", "how")
     )
 
-    private val learnedWords = KeyboardPrefs.getLearnedWords(context)
-
     fun learn(word: String) {
-        val clean = word.trim()
-        if (clean.length >= 2 && clean.all { it.isLetter() || it == '\'' }) {
-            learnedWords.add(clean)
-            KeyboardPrefs.learnWord(context, clean)
-        }
+        FrostPrefs.learnWord(context, word)
+    }
+
+    fun findExactSnippet(word: String): String? {
+        if (word.isBlank()) return null
+        val snippets = FrostPrefs.getSnippets(context)
+        return snippets[word.lowercase()] ?: snippets[word]
     }
 
     fun getSuggestions(textBeforeCursor: String): List<String> {
-        if (textBeforeCursor.isBlank()) {
-            return defaultStart
-        }
+        if (!FrostPrefs.isPredictionsEnabled(context)) return listOf("", "", "")
+        if (textBeforeCursor.isBlank()) return defaultStart
 
         val lastChar = textBeforeCursor.last()
         if (lastChar.isWhitespace() || lastChar in listOf('.', '!', '?', ',', ';', ':')) {
@@ -175,17 +165,28 @@ class WordPredictor(private val context: Context) {
 
         val matches = LinkedHashSet<String>()
 
-        learnedWords.asSequence()
+        // 0. Exact snippet match goes first!
+        val snippets = FrostPrefs.getSnippets(context)
+        snippets[lowerPrefix]?.let { matches.add(it) }
+        snippets.entries.asSequence()
+            .filter { it.key.lowercase().startsWith(lowerPrefix) && it.key.lowercase() != lowerPrefix }
+            .take(1)
+            .forEach { matches.add(it.value) }
+
+        // 1. Learned words
+        FrostPrefs.getLearnedWords(context).asSequence()
             .filter { it.lowercase().startsWith(lowerPrefix) && it.lowercase() != lowerPrefix }
             .sortedBy { it.length }
             .take(2)
             .forEach { matches.add(formatCase(it, isCapitalized, isAllCaps)) }
 
+        // 2. Prefix matches from dictionary
         baseDictionary.asSequence()
             .filter { it.lowercase().startsWith(lowerPrefix) }
             .take(6)
             .forEach { matches.add(formatCase(it, isCapitalized, isAllCaps)) }
 
+        // 3. Single-char typo match
         if (matches.size < 3 && lowerPrefix.length >= 2) {
             baseDictionary.asSequence()
                 .filter {
@@ -199,9 +200,7 @@ class WordPredictor(private val context: Context) {
         }
 
         val result = matches.toMutableList()
-        if (result.isEmpty()) {
-            result.add(currentPrefix)
-        }
+        if (result.isEmpty()) result.add(currentPrefix)
         while (result.size < 3) {
             val filler = defaultStart[result.size % defaultStart.size]
             if (!result.contains(filler)) result.add(filler) else result.add("")
@@ -212,13 +211,13 @@ class WordPredictor(private val context: Context) {
     fun extractCurrentWord(textBeforeCursor: String): String {
         if (textBeforeCursor.isEmpty()) return ""
         val last = textBeforeCursor.last()
-        if (!last.isLetter() && last != '\'') return ""
+        if (!last.isLetter() && last != '\'' && last != '@') return ""
         return extractLastWord(textBeforeCursor)
     }
 
     private fun extractLastWord(text: String): String {
         var idx = text.length - 1
-        while (idx >= 0 && (text[idx].isLetter() || text[idx] == '\'')) {
+        while (idx >= 0 && (text[idx].isLetter() || text[idx] == '\'' || text[idx] == '@')) {
             idx--
         }
         return text.substring(idx + 1)

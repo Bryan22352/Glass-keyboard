@@ -1,0 +1,441 @@
+package com.example.frostkeys
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+object FrostPrefs {
+    private const val PREF_NAME = "frost_keys_prefs"
+
+    // Languages
+    private const val KEY_ACTIVE_LANGS = "active_languages" // comma separated: EN,ES,FR,DE,HI
+    private const val KEY_CURRENT_LANG = "current_language"
+
+    // Layout & Input
+    private const val KEY_LAYOUT_STYLE = "layout_style" // iOS, Compact, NumberRow
+    private const val KEY_NUMBER_ROW = "show_number_row"
+    private const val KEY_COMMA_PERIOD = "show_comma_period"
+    private const val KEY_DOUBLE_SPACE_PERIOD = "double_space_period"
+    private const val KEY_SPACE_CURSOR = "space_cursor_swipe"
+
+    // Layout Editor (Resize Everything)
+    private const val KEY_HEIGHT_DP = "key_height_dp"
+    private const val KEY_RADIUS_DP = "key_radius_dp"
+    private const val KEY_GAP_H_HALF_DP = "key_gap_h_half_dp"
+    private const val KEY_ROW_GAP_V_DP = "row_gap_v_dp"
+    private const val KEY_FONT_SP = "key_font_sp"
+    private const val KEY_SUG_HEIGHT_DP = "sug_height_dp"
+    private const val KEY_BOTTOM_HEIGHT_DP = "bottom_height_dp"
+
+    // Typing & Writing + OTP
+    private const val KEY_POPUPS = "popups_enabled"
+    private const val KEY_AUTOCAP = "autocap_enabled"
+    private const val KEY_PREDICTIONS = "predictions_enabled"
+    private const val KEY_LEARN_WORDS = "learn_words_enabled"
+    private const val KEY_OTP_ENABLED = "otp_pill_enabled"
+    private const val KEY_OTP_AUTO_DISMISS = "otp_auto_dismiss"
+    private const val KEY_LATEST_OTP = "latest_otp_code"
+    private const val KEY_LATEST_OTP_TS = "latest_otp_timestamp"
+
+    // Appearance & Blur
+    private const val KEY_THEME_MODE = "theme_mode" // Solid, BlurGlass, Oled, Frost
+    private const val KEY_BLUR_RADIUS = "blur_radius"
+    private const val KEY_TINT_PERCENT = "tint_percent"
+    private const val KEY_LAST_BLUR_STATUS = "last_blur_status"
+
+    // Sound & Vibration
+    private const val KEY_SOUND_ENABLED = "sound_enabled"
+    private const val KEY_SOUND_PACK = "sound_pack" // ios, soft, mech, custom
+    private const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
+    private const val KEY_SOUND_VOL = "sound_volume"
+    private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
+    private const val KEY_VIB_MS = "vibration_ms"
+
+    // Tools: Voice, Clipboard, Snippets
+    private const val KEY_VOICE_SHOW_MIC = "voice_show_mic"
+    private const val KEY_VOICE_DIRECT = "voice_direct_mode"
+    private const val KEY_CLIP_PILL_ENABLED = "clip_pill_enabled"
+    private const val KEY_DISMISSED_CLIP = "dismissed_clip_text"
+    private const val KEY_CLIP_HISTORY = "clip_history_json"
+    private const val KEY_SNIPPETS_JSON = "snippets_json"
+    private const val KEY_SNIPPETS_AUTO_EXPAND = "snippets_auto_expand"
+
+    // Dictionary & Emoji
+    private const val KEY_RECENT_EMOJIS = "recent_emojis"
+    private const val KEY_LEARNED_WORDS = "learned_words"
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+
+    // --- Languages ---
+    fun getActiveLanguages(context: Context): MutableList<String> {
+        val raw = prefs(context).getString(KEY_ACTIVE_LANGS, "EN") ?: "EN"
+        val list = raw.split(",").filter { it.isNotBlank() }.toMutableList()
+        if (list.isEmpty()) list.add("EN")
+        return list
+    }
+
+    fun setActiveLanguages(context: Context, langs: List<String>) {
+        val safe = if (langs.isEmpty()) listOf("EN") else langs.distinct()
+        prefs(context).edit().putString(KEY_ACTIVE_LANGS, safe.joinToString(",")).apply()
+        if (getCurrentLanguage(context) !in safe) {
+            setCurrentLanguage(context, safe.first())
+        }
+    }
+
+    fun getCurrentLanguage(context: Context): String {
+        val active = getActiveLanguages(context)
+        val cur = prefs(context).getString(KEY_CURRENT_LANG, active.first()) ?: active.first()
+        return if (cur in active) cur else active.first()
+    }
+
+    fun setCurrentLanguage(context: Context, lang: String) =
+        prefs(context).edit().putString(KEY_CURRENT_LANG, lang).apply()
+
+    fun cycleLanguage(context: Context): String {
+        val active = getActiveLanguages(context)
+        if (active.size <= 1) return active.first()
+        val idx = active.indexOf(getCurrentLanguage(context))
+        val next = active[(idx + 1) % active.size]
+        setCurrentLanguage(context, next)
+        return next
+    }
+
+    // --- Layout & Input ---
+    fun getLayoutStyle(context: Context): String = prefs(context).getString(KEY_LAYOUT_STYLE, "iOS") ?: "iOS"
+    fun setLayoutStyle(context: Context, style: String) {
+        prefs(context).edit().putString(KEY_LAYOUT_STYLE, style).apply()
+        when (style) {
+            "iOS" -> {
+                setShowNumberRow(context, false)
+                setShowCommaPeriod(context, false)
+                setKeyHeightDp(context, 42)
+                setKeyRadiusDp(context, 7)
+            }
+            "Compact" -> {
+                setShowNumberRow(context, false)
+                setShowCommaPeriod(context, false)
+                setKeyHeightDp(context, 38)
+                setKeyRadiusDp(context, 6)
+            }
+            "NumberRow" -> {
+                setShowNumberRow(context, true)
+                setShowCommaPeriod(context, true)
+                setKeyHeightDp(context, 40)
+                setKeyRadiusDp(context, 7)
+            }
+        }
+    }
+
+    fun isShowNumberRow(context: Context): Boolean = prefs(context).getBoolean(KEY_NUMBER_ROW, false)
+    fun setShowNumberRow(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_NUMBER_ROW, v).apply()
+
+    fun isShowCommaPeriod(context: Context): Boolean = prefs(context).getBoolean(KEY_COMMA_PERIOD, false)
+    fun setShowCommaPeriod(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_COMMA_PERIOD, v).apply()
+
+    fun isDoubleSpacePeriod(context: Context): Boolean = prefs(context).getBoolean(KEY_DOUBLE_SPACE_PERIOD, true)
+    fun setDoubleSpacePeriod(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_DOUBLE_SPACE_PERIOD, v).apply()
+
+    fun isSpaceCursorSwipe(context: Context): Boolean = prefs(context).getBoolean(KEY_SPACE_CURSOR, true)
+    fun setSpaceCursorSwipe(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SPACE_CURSOR, v).apply()
+
+    // --- Layout Editor (Resize Everything) ---
+    fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 42).coerceIn(32, 58)
+    fun setKeyHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_HEIGHT_DP, dp.coerceIn(32, 58)).apply()
+
+    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 14)
+    fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 14)).apply()
+
+    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 6).coerceIn(2, 12) / 2f
+    fun setKeyGapHDp(context: Context, dp: Float) = prefs(context).edit().putInt(KEY_GAP_H_HALF_DP, (dp * 2f).toInt().coerceIn(2, 12)).apply()
+
+    fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 9).coerceIn(4, 14)
+    fun setRowGapVDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_ROW_GAP_V_DP, dp.coerceIn(4, 14)).apply()
+
+    fun getKeyFontSp(context: Context): Int = prefs(context).getInt(KEY_FONT_SP, 21).coerceIn(15, 27)
+    fun setKeyFontSp(context: Context, sp: Int) = prefs(context).edit().putInt(KEY_FONT_SP, sp.coerceIn(15, 27)).apply()
+
+    fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 38).coerceIn(28, 48)
+    fun setSugHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_SUG_HEIGHT_DP, dp.coerceIn(28, 48)).apply()
+
+    fun getBottomHeightDp(context: Context): Int = prefs(context).getInt(KEY_BOTTOM_HEIGHT_DP, 36).coerceIn(24, 54)
+    fun setBottomHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_BOTTOM_HEIGHT_DP, dp.coerceIn(24, 54)).apply()
+
+    fun resetSizesToDefault(context: Context) {
+        prefs(context).edit()
+            .putInt(KEY_HEIGHT_DP, 42)
+            .putInt(KEY_RADIUS_DP, 7)
+            .putInt(KEY_GAP_H_HALF_DP, 6)
+            .putInt(KEY_ROW_GAP_V_DP, 9)
+            .putInt(KEY_FONT_SP, 21)
+            .putInt(KEY_SUG_HEIGHT_DP, 38)
+            .putInt(KEY_BOTTOM_HEIGHT_DP, 36)
+            .apply()
+    }
+
+    // --- Typing, Writing & OTP ---
+    fun isPopupsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_POPUPS, true)
+    fun setPopupsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_POPUPS, v).apply()
+
+    fun isAutoCapEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTOCAP, true)
+    fun setAutoCapEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_AUTOCAP, v).apply()
+
+    fun isPredictionsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PREDICTIONS, true)
+    fun setPredictionsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_PREDICTIONS, v).apply()
+
+    fun isLearnWordsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_LEARN_WORDS, true)
+    fun setLearnWordsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_LEARN_WORDS, v).apply()
+
+    fun isOtpEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_OTP_ENABLED, true)
+    fun setOtpEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_OTP_ENABLED, v).apply()
+
+    fun isOtpAutoDismiss(context: Context): Boolean = prefs(context).getBoolean(KEY_OTP_AUTO_DISMISS, true)
+    fun setOtpAutoDismiss(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_OTP_AUTO_DISMISS, v).apply()
+
+    fun saveIncomingOtp(context: Context, code: String) {
+        prefs(context).edit()
+            .putString(KEY_LATEST_OTP, code.trim())
+            .putLong(KEY_LATEST_OTP_TS, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun getActiveOtp(context: Context): String? {
+        if (!isOtpEnabled(context)) return null
+        val code = prefs(context).getString(KEY_LATEST_OTP, "") ?: ""
+        val ts = prefs(context).getLong(KEY_LATEST_OTP_TS, 0L)
+        if (code.isBlank()) return null
+        // Auto-expire OTPs older than 5 minutes
+        if (System.currentTimeMillis() - ts > 5 * 60 * 1000L) {
+            clearActiveOtp(context)
+            return null
+        }
+        return code
+    }
+
+    fun clearActiveOtp(context: Context) {
+        prefs(context).edit().remove(KEY_LATEST_OTP).remove(KEY_LATEST_OTP_TS).apply()
+    }
+
+    // --- Appearance ---
+    fun getThemeMode(context: Context): String = prefs(context).getString(KEY_THEME_MODE, "Solid") ?: "Solid"
+    fun setThemeMode(context: Context, mode: String) = prefs(context).edit().putString(KEY_THEME_MODE, mode).apply()
+
+    fun isTransparencyEnabled(context: Context): Boolean = getThemeMode(context) == "BlurGlass"
+
+    fun getThemeDisplayLabel(context: Context): String = when (getThemeMode(context)) {
+        "BlurGlass" -> "Blur Glass"
+        "Oled" -> "OLED Black"
+        "Frost" -> "Frost Ice"
+        else -> "Solid Matte"
+    }
+
+    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 120).coerceIn(20, 200)
+    fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(20, 200)).apply()
+
+    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 55).coerceIn(25, 92)
+    fun setTintPercent(context: Context, p: Int) = prefs(context).edit().putInt(KEY_TINT_PERCENT, p.coerceIn(25, 92)).apply()
+
+    fun getLastBlurStatus(context: Context): String =
+        prefs(context).getString(KEY_LAST_BLUR_STATUS, "Solid Matte Mode") ?: ""
+    fun setLastBlurStatus(context: Context, s: String) = prefs(context).edit().putString(KEY_LAST_BLUR_STATUS, s).apply()
+
+    // --- Sound & Vibration ---
+    fun isSoundEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SOUND_ENABLED, true)
+    fun setSoundEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SOUND_ENABLED, v).apply()
+
+    fun getSoundPack(context: Context): String = prefs(context).getString(KEY_SOUND_PACK, "ios") ?: "ios"
+    fun setSoundPack(context: Context, pack: String) = prefs(context).edit().putString(KEY_SOUND_PACK, pack).apply()
+
+    fun getSoundPackLabel(context: Context): String = when (getSoundPack(context)) {
+        "soft" -> "Soft Tactile"
+        "mech" -> "Creamy Thock"
+        "custom" -> "Custom Audio"
+        else -> "iOS Crisp"
+    }
+
+    fun getCustomSoundPath(context: Context): String = prefs(context).getString(KEY_CUSTOM_SOUND_PATH, "") ?: ""
+    fun setCustomSoundPath(context: Context, path: String) = prefs(context).edit().putString(KEY_CUSTOM_SOUND_PATH, path).apply()
+
+    fun getSoundVolume(context: Context): Int = prefs(context).getInt(KEY_SOUND_VOL, 82).coerceIn(10, 100)
+    fun setSoundVolume(context: Context, vol: Int) = prefs(context).edit().putInt(KEY_SOUND_VOL, vol.coerceIn(10, 100)).apply()
+
+    fun isHapticsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_HAPTICS_ENABLED, true)
+    fun setHapticsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_HAPTICS_ENABLED, v).apply()
+
+    fun getVibrationMs(context: Context): Int = prefs(context).getInt(KEY_VIB_MS, 10).coerceIn(4, 35)
+    fun setVibrationMs(context: Context, ms: Int) = prefs(context).edit().putInt(KEY_VIB_MS, ms.coerceIn(4, 35)).apply()
+
+    // --- Tools: Voice, Clipboard, Snippets ---
+    fun isVoiceMicVisible(context: Context): Boolean = prefs(context).getBoolean(KEY_VOICE_SHOW_MIC, true)
+    fun setVoiceMicVisible(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_VOICE_SHOW_MIC, v).apply()
+
+    fun isVoiceDirectMode(context: Context): Boolean = prefs(context).getBoolean(KEY_VOICE_DIRECT, true)
+    fun setVoiceDirectMode(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_VOICE_DIRECT, v).apply()
+
+    fun isClipPillEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_CLIP_PILL_ENABLED, true)
+    fun setClipPillEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_CLIP_PILL_ENABLED, v).apply()
+
+    fun getDismissedClip(context: Context): String = prefs(context).getString(KEY_DISMISSED_CLIP, "") ?: ""
+    fun setDismissedClip(context: Context, clip: String) = prefs(context).edit().putString(KEY_DISMISSED_CLIP, clip).apply()
+
+    fun getClipHistory(context: Context): MutableList<String> {
+        val raw = prefs(context).getString(KEY_CLIP_HISTORY, "[]") ?: "[]"
+        return try {
+            val arr = JSONArray(raw)
+            MutableList(arr.length()) { i -> arr.getString(i) }
+        } catch (_: Exception) {
+            mutableListOf()
+        }
+    }
+
+    fun addClipHistory(context: Context, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val list = getClipHistory(context)
+        list.remove(clean)
+        list.add(0, clean)
+        val trimmed = list.take(25)
+        val arr = JSONArray()
+        trimmed.forEach { arr.put(it) }
+        prefs(context).edit().putString(KEY_CLIP_HISTORY, arr.toString()).apply()
+    }
+
+    fun removeClipHistoryItem(context: Context, text: String) {
+        val list = getClipHistory(context)
+        list.remove(text)
+        val arr = JSONArray()
+        list.forEach { arr.put(it) }
+        prefs(context).edit().putString(KEY_CLIP_HISTORY, arr.toString()).apply()
+    }
+
+    fun clearClipHistory(context: Context) {
+        prefs(context).edit().putString(KEY_CLIP_HISTORY, "[]").apply()
+    }
+
+    // Snippets (shortcut -> full expansion)
+    fun getSnippets(context: Context): LinkedHashMap<String, String> {
+        val raw = prefs(context).getString(KEY_SNIPPETS_JSON, null)
+        if (raw == null) {
+            val defaults = linkedMapOf(
+                "omw" to "On my way!",
+                "ty" to "Thank you so much!",
+                "brb" to "Be right back!"
+            )
+            saveSnippets(context, defaults)
+            return defaults
+        }
+        val map = LinkedHashMap<String, String>()
+        try {
+            val obj = JSONObject(raw)
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                map[k] = obj.getString(k)
+            }
+        } catch (_: Exception) {
+        }
+        return map
+    }
+
+    fun saveSnippets(context: Context, map: Map<String, String>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v) }
+        prefs(context).edit().putString(KEY_SNIPPETS_JSON, obj.toString()).apply()
+    }
+
+    fun isSnippetsAutoExpand(context: Context): Boolean = prefs(context).getBoolean(KEY_SNIPPETS_AUTO_EXPAND, true)
+    fun setSnippetsAutoExpand(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SNIPPETS_AUTO_EXPAND, v).apply()
+
+    // --- Dictionary & Emoji ---
+    fun getRecentEmojis(context: Context): MutableList<String> {
+        val raw = prefs(context).getString(KEY_RECENT_EMOJIS, "") ?: ""
+        if (raw.isBlank()) {
+            return mutableListOf("😂", "❤️", "😍", "🔥", "😭", "🙏", "👍", "✨", "😊", "🥰", "🤣", "😎", "🎉", "💯", "🙌", "🤔")
+        }
+        return raw.split("|").filter { it.isNotBlank() }.toMutableList()
+    }
+
+    fun addRecentEmoji(context: Context, emoji: String) {
+        val list = getRecentEmojis(context)
+        list.remove(emoji)
+        list.add(0, emoji)
+        prefs(context).edit().putString(KEY_RECENT_EMOJIS, list.take(32).joinToString("|")).apply()
+    }
+
+    fun getLearnedWords(context: Context): MutableSet<String> {
+        val raw = prefs(context).getString(KEY_LEARNED_WORDS, "") ?: ""
+        if (raw.isBlank()) return mutableSetOf()
+        return raw.split("|").filter { it.length >= 2 }.toMutableSet()
+    }
+
+    fun learnWord(context: Context, word: String) {
+        if (!isLearnWordsEnabled(context)) return
+        val clean = word.trim()
+        if (clean.length < 2 || clean.length > 24) return
+        if (!clean.all { it.isLetter() || it == '\'' }) return
+        val words = getLearnedWords(context)
+        if (words.add(clean)) {
+            prefs(context).edit().putString(KEY_LEARNED_WORDS, words.toList().takeLast(300).joinToString("|")).apply()
+        }
+    }
+
+    fun removeLearnedWord(context: Context, word: String) {
+        val words = getLearnedWords(context)
+        words.remove(word)
+        prefs(context).edit().putString(KEY_LEARNED_WORDS, words.joinToString("|")).apply()
+    }
+
+    fun clearLearnedWords(context: Context) {
+        prefs(context).edit().remove(KEY_LEARNED_WORDS).apply()
+    }
+
+    // --- Backup & Restore (Full JSON export/import) ---
+    fun exportBackupJson(context: Context): String {
+        val all = prefs(context).all
+        val root = JSONObject()
+        val data = JSONObject()
+        all.forEach { (k, v) ->
+            if (k != KEY_LATEST_OTP && k != KEY_LATEST_OTP_TS && k != KEY_CUSTOM_SOUND_PATH) {
+                val entry = JSONObject()
+                when (v) {
+                    is Boolean -> { entry.put("t", "b"); entry.put("v", v) }
+                    is Int -> { entry.put("t", "i"); entry.put("v", v) }
+                    is Long -> { entry.put("t", "l"); entry.put("v", v) }
+                    is String -> { entry.put("t", "s"); entry.put("v", v) }
+                }
+                if (entry.has("t")) data.put(k, entry)
+            }
+        }
+        root.put("app", "FrostKeys")
+        root.put("version", 8)
+        root.put("data", data)
+        return root.toString(2)
+    }
+
+    fun importBackupJson(context: Context, jsonStr: String): Boolean {
+        return try {
+            val root = JSONObject(jsonStr)
+            val data = root.getJSONObject("data")
+            val editor = prefs(context).edit()
+            val keys = data.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val entry = data.getJSONObject(k)
+                when (entry.getString("t")) {
+                    "b" -> editor.putBoolean(k, entry.getBoolean("v"))
+                    "i" -> editor.putInt(k, entry.getInt("v"))
+                    "l" -> editor.putLong(k, entry.getLong("v"))
+                    "s" -> editor.putString(k, entry.getString("v"))
+                }
+            }
+            editor.apply()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun factoryReset(context: Context) {
+        prefs(context).edit().clear().apply()
+    }
+}

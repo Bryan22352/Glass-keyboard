@@ -1,8 +1,11 @@
-package com.example.glasskeyboard
+package com.example.frostkeys
 
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -36,12 +39,14 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import java.io.File
 import kotlin.math.abs
 
-class GlassKeyboardService : InputMethodService() {
+class FrostKeyboardService : InputMethodService() {
 
     private enum class KeyboardMode { ALPHA, SYMBOLS_1, SYMBOLS_2 }
     private enum class KeySoundType { LETTER, DELETE, MODIFIER }
@@ -53,15 +58,20 @@ class GlassKeyboardService : InputMethodService() {
     private var selectedEmojiTab = 1
     private var lastShiftTapTime = 0L
     private var lastSpaceTapTime = 0L
+    private var loadedSoundPack = ""
+    private var loadedCustomSoundPath = ""
 
     private lateinit var rootView: View
     private lateinit var suggestionBar: FrameLayout
     private lateinit var suggestionsRow: LinearLayout
     private lateinit var clipboardPill: LinearLayout
     private lateinit var clipboardPillText: TextView
+    private lateinit var otpPill: LinearLayout
+    private lateinit var otpPillCode: TextView
 
     private lateinit var mainKeysContainer: View
     private lateinit var emojiDrawerContainer: View
+    private lateinit var numberRow: LinearLayout
     private lateinit var row1: LinearLayout
     private lateinit var row2: LinearLayout
     private lateinit var row3Container: LinearLayout
@@ -72,8 +82,12 @@ class GlassKeyboardService : InputMethodService() {
     private lateinit var btnShiftContainer: FrameLayout
     private lateinit var btnBackspace: ImageButton
     private lateinit var btnSymbols: TextView
+    private lateinit var btnComma: TextView
     private lateinit var btnSpace: FrameLayout
+    private lateinit var txtSpaceLang: TextView
+    private lateinit var btnPeriod: TextView
     private lateinit var btnReturn: ImageButton
+    private lateinit var btnMic: ImageButton
     private lateinit var btnEmojiBackAbc: TextView
     private lateinit var btnEmojiBackspace: ImageButton
     private lateinit var imgShift: ImageView
@@ -91,14 +105,26 @@ class GlassKeyboardService : InputMethodService() {
 
     private var clipboardManager: ClipboardManager? = null
     private var activeClipText: String? = null
+    private var activeOtpCode: String? = null
+
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
-        mainHandler.post { checkClipboardAndUpdatePill() }
+        mainHandler.post { checkClipboardAndOtpPills() }
+    }
+
+    private val otpReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val code = intent?.getStringExtra(OtpNotificationListener.EXTRA_OTP_CODE)
+            if (!code.isNullOrBlank()) {
+                mainHandler.post { showOtpPill(code) }
+            }
+        }
     }
 
     private lateinit var popupWindow: PopupWindow
     private lateinit var popupText: TextView
 
     private val letterKeys = mutableListOf<TextView>()
+    private val numberKeys = mutableListOf<TextView>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var hidePopupRunnable: Runnable? = null
     private var suggestRunnable: Runnable? = null
@@ -118,10 +144,36 @@ class GlassKeyboardService : InputMethodService() {
         }
     }
 
-    private val alphaRows = listOf(
+    private val numberRowKeys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+
+    private val alphaRowsEn = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
         listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
         listOf("z", "x", "c", "v", "b", "n", "m")
+    )
+
+    private val alphaRowsDe = listOf(
+        listOf("q", "w", "e", "r", "t", "z", "u", "i", "o", "p"),
+        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+        listOf("y", "x", "c", "v", "b", "n", "m")
+    )
+
+    private val alphaRowsFr = listOf(
+        listOf("a", "z", "e", "r", "t", "y", "u", "i", "o", "p"),
+        listOf("q", "s", "d", "f", "g", "h", "j", "k", "l"),
+        listOf("w", "x", "c", "v", "b", "n", "m")
+    )
+
+    private val alphaRowsEs = listOf(
+        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l", "ñ"),
+        listOf("z", "x", "c", "v", "b", "n", "m")
+    )
+
+    private val alphaRowsHi = listOf(
+        listOf("क", "ख", "ग", "घ", "च", "ज", "त", "द", "न", "प"),
+        listOf("ब", "भ", "म", "य", "र", "ल", "व", "स", "ह"),
+        listOf("अ", "आ", "इ", "उ", "ए", "ओ", "ा")
     )
 
     private val symbolRows1 = listOf(
@@ -142,7 +194,7 @@ class GlassKeyboardService : InputMethodService() {
     override fun onCreateInputView(): View {
         predictor = WordPredictor(this)
         initAudioAndHaptics()
-        initClipboardWatcher()
+        initClipboardAndOtpWatchers()
 
         rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
 
@@ -150,9 +202,12 @@ class GlassKeyboardService : InputMethodService() {
         suggestionsRow = rootView.findViewById(R.id.suggestionsRow)
         clipboardPill = rootView.findViewById(R.id.clipboardPill)
         clipboardPillText = rootView.findViewById(R.id.clipboardPillText)
+        otpPill = rootView.findViewById(R.id.otpPill)
+        otpPillCode = rootView.findViewById(R.id.otpPillCode)
 
         mainKeysContainer = rootView.findViewById(R.id.mainKeysContainer)
         emojiDrawerContainer = rootView.findViewById(R.id.emojiDrawerContainer)
+        numberRow = rootView.findViewById(R.id.numberRow)
         row1 = rootView.findViewById(R.id.row1)
         row2 = rootView.findViewById(R.id.row2)
         row3Container = rootView.findViewById(R.id.row3Container)
@@ -163,8 +218,12 @@ class GlassKeyboardService : InputMethodService() {
         btnShiftContainer = rootView.findViewById(R.id.btnShiftContainer)
         btnBackspace = rootView.findViewById(R.id.btnBackspace)
         btnSymbols = rootView.findViewById(R.id.btnSymbols)
+        btnComma = rootView.findViewById(R.id.btnComma)
         btnSpace = rootView.findViewById(R.id.btnSpace)
+        txtSpaceLang = rootView.findViewById(R.id.txtSpaceLang)
+        btnPeriod = rootView.findViewById(R.id.btnPeriod)
         btnReturn = rootView.findViewById(R.id.btnReturn)
+        btnMic = rootView.findViewById(R.id.btnMic)
         btnEmojiBackAbc = rootView.findViewById(R.id.btnEmojiBackAbc)
         btnEmojiBackspace = rootView.findViewById(R.id.btnEmojiBackspace)
         imgShift = rootView.findViewById(R.id.imgShift)
@@ -181,32 +240,36 @@ class GlassKeyboardService : InputMethodService() {
         setupEdgeToEdgeInsets()
         setupPopupBubble()
         setupClipboardPillGestures()
+        setupOtpPillGestures()
+        buildNumberRow()
         buildKeyRows()
         setupSuggestionClicks()
         setupControlKeys()
         setupEmojiDrawer()
 
         applySizingAndAppearance()
-        checkClipboardAndUpdatePill()
+        checkClipboardAndOtpPills()
         updateSuggestions()
         return rootView
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
+        ensureSoundPackLoaded()
         applySizingAndAppearance()
-        checkClipboardAndUpdatePill()
+        checkClipboardAndOtpPills()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        ensureSoundPackLoaded()
         if (isEmojiOpen) toggleEmojiDrawer(false)
         mode = KeyboardMode.ALPHA
         btnSymbols.text = "123"
         buildKeyRows()
         applySizingAndAppearance()
         checkAutoCapitalize(info)
-        checkClipboardAndUpdatePill()
+        checkClipboardAndOtpPills()
         updateSuggestions()
     }
 
@@ -238,6 +301,10 @@ class GlassKeyboardService : InputMethodService() {
         } catch (_: Exception) {
         }
         try {
+            unregisterReceiver(otpReceiver)
+        } catch (_: Exception) {
+        }
+        try {
             soundPool?.release()
         } catch (_: Exception) {
         }
@@ -252,11 +319,8 @@ class GlassKeyboardService : InputMethodService() {
         soundPool = SoundPool.Builder()
             .setMaxStreams(8)
             .setAudioAttributes(attrs)
-            .build().apply {
-                soundClickId = load(this@GlassKeyboardService, R.raw.ios_key_click, 1)
-                soundDeleteId = load(this@GlassKeyboardService, R.raw.ios_key_delete, 1)
-                soundModifierId = load(this@GlassKeyboardService, R.raw.ios_key_modifier, 1)
-            }
+            .build()
+        ensureSoundPackLoaded()
 
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
@@ -266,19 +330,90 @@ class GlassKeyboardService : InputMethodService() {
         }
     }
 
-    private fun initClipboardWatcher() {
+    private fun ensureSoundPackLoaded() {
+        val sp = soundPool ?: return
+        val desiredPack = FrostPrefs.getSoundPack(this)
+        val desiredCustomPath = FrostPrefs.getCustomSoundPath(this)
+        if (desiredPack == loadedSoundPack && desiredCustomPath == loadedCustomSoundPath && soundClickId != 0) {
+            return
+        }
+
+        if (soundClickId != 0) sp.unload(soundClickId)
+        if (soundDeleteId != 0) sp.unload(soundDeleteId)
+        if (soundModifierId != 0) sp.unload(soundModifierId)
+
+        loadedSoundPack = desiredPack
+        loadedCustomSoundPath = desiredCustomPath
+
+        if (desiredPack == "custom" && desiredCustomPath.isNotBlank() && File(desiredCustomPath).exists()) {
+            val id = sp.load(desiredCustomPath, 1)
+            soundClickId = id
+            soundDeleteId = id
+            soundModifierId = id
+        } else {
+            when (desiredPack) {
+                "soft" -> {
+                    soundClickId = sp.load(this, R.raw.snd_soft_letter, 1)
+                    soundDeleteId = sp.load(this, R.raw.snd_soft_delete, 1)
+                    soundModifierId = sp.load(this, R.raw.snd_soft_modifier, 1)
+                }
+                "mech" -> {
+                    soundClickId = sp.load(this, R.raw.snd_mech_letter, 1)
+                    soundDeleteId = sp.load(this, R.raw.snd_mech_delete, 1)
+                    soundModifierId = sp.load(this, R.raw.snd_mech_modifier, 1)
+                }
+                else -> {
+                    soundClickId = sp.load(this, R.raw.snd_ios_letter, 1)
+                    soundDeleteId = sp.load(this, R.raw.snd_ios_delete, 1)
+                    soundModifierId = sp.load(this, R.raw.snd_ios_modifier, 1)
+                }
+            }
+        }
+    }
+
+    private fun initClipboardAndOtpWatchers() {
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         try {
             clipboardManager?.addPrimaryClipChangedListener(clipListener)
         } catch (_: Exception) {
         }
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                otpReceiver,
+                IntentFilter(OtpNotificationListener.ACTION_OTP_RECEIVED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (_: Exception) {
+        }
     }
 
-    private fun checkClipboardAndUpdatePill() {
+    private fun showOtpPill(code: String) {
+        if (!::otpPill.isInitialized || !FrostPrefs.isOtpEnabled(this)) return
+        activeOtpCode = code
+        otpPillCode.text = code
+        otpPill.translationX = 0f
+        otpPill.translationY = 0f
+        otpPill.alpha = 1f
+        otpPill.visibility = View.VISIBLE
+        clipboardPill.visibility = View.GONE
+        suggestionsRow.visibility = View.INVISIBLE
+    }
+
+    private fun checkClipboardAndOtpPills() {
         if (!::clipboardPill.isInitialized) return
-        val cm = clipboardManager ?: return
+
+        // Priority 1: Active OTP from incoming SMS/Notification
+        val pendingOtp = FrostPrefs.getActiveOtp(this)
+        if (!pendingOtp.isNullOrBlank()) {
+            showOtpPill(pendingOtp)
+            return
+        }
+
+        // Priority 2: Clipboard text (also detects copied OTP codes!)
+        val cm = clipboardManager
         val rawClip = try {
-            val clip = cm.primaryClip
+            val clip = cm?.primaryClip
             if (clip != null && clip.itemCount > 0) {
                 clip.getItemAt(0).coerceToText(this)?.toString()?.trim()
             } else {
@@ -288,34 +423,52 @@ class GlassKeyboardService : InputMethodService() {
             null
         }
 
-        val dismissed = KeyboardPrefs.getDismissedClip(this)
-        if (!rawClip.isNullOrBlank() && rawClip != dismissed) {
-            activeClipText = rawClip
-            clipboardPillText.text = rawClip.replace("\n", " ")
-            clipboardPill.translationX = 0f
-            clipboardPill.translationY = 0f
-            clipboardPill.alpha = 1f
-            clipboardPill.visibility = View.VISIBLE
-            suggestionsRow.visibility = View.INVISIBLE
-        } else {
-            activeClipText = null
-            clipboardPill.visibility = View.GONE
-            suggestionsRow.visibility = View.VISIBLE
+        if (!rawClip.isNullOrBlank()) {
+            FrostPrefs.addClipHistory(this, rawClip)
         }
+
+        val dismissed = FrostPrefs.getDismissedClip(this)
+        if (!rawClip.isNullOrBlank() && rawClip != dismissed) {
+            // If user copied a pure 4-8 digit OTP or OTP text and OTP pill is enabled, show green OTP pill
+            val isPureOtp = rawClip.matches(Regex("^[0-9]{4,8}$"))
+            val extractedOtp = if (isPureOtp) rawClip else OtpNotificationListener.extractOtp(rawClip)
+            if (FrostPrefs.isOtpEnabled(this) && !extractedOtp.isNullOrBlank() && rawClip.length <= 40) {
+                FrostPrefs.saveIncomingOtp(this, extractedOtp)
+                showOtpPill(extractedOtp)
+                return
+            }
+
+            if (FrostPrefs.isClipPillEnabled(this)) {
+                activeClipText = rawClip
+                clipboardPillText.text = rawClip.replace("\n", " ")
+                clipboardPill.translationX = 0f
+                clipboardPill.translationY = 0f
+                clipboardPill.alpha = 1f
+                clipboardPill.visibility = View.VISIBLE
+                otpPill.visibility = View.GONE
+                suggestionsRow.visibility = View.INVISIBLE
+                return
+            }
+        }
+
+        activeClipText = null
+        activeOtpCode = null
+        otpPill.visibility = View.GONE
+        clipboardPill.visibility = View.GONE
+        suggestionsRow.visibility = View.VISIBLE
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun setupClipboardPillGestures() {
+    private fun setupOtpPillGestures() {
         val density = resources.displayMetrics.density
         val tapSlop = 10f * density
         val dismissX = 52f * density
         val dismissUpY = -26f * density
-
         var downRawX = 0f
         var downRawY = 0f
         var dragging = false
 
-        clipboardPill.setOnTouchListener { v, event ->
+        otpPill.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -327,9 +480,7 @@ class GlassKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
-                    if (!dragging && (abs(dx) > tapSlop || abs(dy) > tapSlop)) {
-                        dragging = true
-                    }
+                    if (!dragging && (abs(dx) > tapSlop || abs(dy) > tapSlop)) dragging = true
                     if (dragging) {
                         if (abs(dx) >= abs(dy)) {
                             v.translationX = dx
@@ -347,7 +498,93 @@ class GlassKeyboardService : InputMethodService() {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
                     if (!dragging) {
-                        // Tap pastes the copied item and keeps the pill until swiped away
+                        val code = activeOtpCode
+                        if (!code.isNullOrEmpty()) {
+                            performFeedback(v, KeySoundType.MODIFIER)
+                            currentInputConnection?.commitText(code, 1)
+                            if (FrostPrefs.isOtpAutoDismiss(this)) {
+                                FrostPrefs.clearActiveOtp(this)
+                                FrostPrefs.setDismissedClip(this, code)
+                                activeOtpCode = null
+                                v.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).setDuration(80L).withEndAction {
+                                    v.visibility = View.GONE
+                                    v.alpha = 1f
+                                    v.scaleX = 1f
+                                    v.scaleY = 1f
+                                    suggestionsRow.visibility = View.VISIBLE
+                                    updateSuggestions()
+                                }.start()
+                            }
+                        }
+                    } else if (abs(dx) >= dismissX || dy <= dismissUpY) {
+                        performFeedback(v, KeySoundType.DELETE)
+                        val targetX = if (abs(dx) >= abs(dy)) (if (dx > 0) 240f * density else -240f * density) else 0f
+                        val targetY = if (abs(dx) < abs(dy)) -60f * density else 0f
+                        activeOtpCode?.let { FrostPrefs.setDismissedClip(this, it) }
+                        FrostPrefs.clearActiveOtp(this)
+                        activeOtpCode = null
+                        v.animate().translationX(targetX).translationY(targetY).alpha(0f).setDuration(90L).withEndAction {
+                            v.visibility = View.GONE
+                            v.translationX = 0f
+                            v.translationY = 0f
+                            v.alpha = 1f
+                            suggestionsRow.visibility = View.VISIBLE
+                            updateSuggestions()
+                        }.start()
+                    } else {
+                        v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(85L).start()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(80L).start()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupClipboardPillGestures() {
+        val density = resources.displayMetrics.density
+        val tapSlop = 10f * density
+        val dismissX = 52f * density
+        val dismissUpY = -26f * density
+        var downRawX = 0f
+        var downRawY = 0f
+        var dragging = false
+
+        clipboardPill.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    dragging = false
+                    v.animate().cancel()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging && (abs(dx) > tapSlop || abs(dy) > tapSlop)) dragging = true
+                    if (dragging) {
+                        if (abs(dx) >= abs(dy)) {
+                            v.translationX = dx
+                            v.translationY = 0f
+                            v.alpha = (1f - abs(dx) / (dismissX * 1.8f)).coerceIn(0.15f, 1f)
+                        } else if (dy < 0f) {
+                            v.translationY = dy
+                            v.translationX = 0f
+                            v.alpha = (1f - abs(dy) / (abs(dismissUpY) * 1.8f)).coerceIn(0.15f, 1f)
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging) {
                         val textToPaste = activeClipText
                         if (!textToPaste.isNullOrEmpty()) {
                             performFeedback(v, KeySoundType.MODIFIER)
@@ -357,34 +594,21 @@ class GlassKeyboardService : InputMethodService() {
                             }.start()
                         }
                     } else if (abs(dx) >= dismissX || dy <= dismissUpY) {
-                        // Swipe dismiss!
                         performFeedback(v, KeySoundType.DELETE)
                         val targetX = if (abs(dx) >= abs(dy)) (if (dx > 0) 240f * density else -240f * density) else 0f
                         val targetY = if (abs(dx) < abs(dy)) -60f * density else 0f
-                        val dismissedVal = activeClipText ?: ""
-                        KeyboardPrefs.setDismissedClip(this, dismissedVal)
+                        FrostPrefs.setDismissedClip(this, activeClipText ?: "")
                         activeClipText = null
-                        v.animate()
-                            .translationX(targetX)
-                            .translationY(targetY)
-                            .alpha(0f)
-                            .setDuration(95L)
-                            .withEndAction {
-                                v.visibility = View.GONE
-                                v.translationX = 0f
-                                v.translationY = 0f
-                                v.alpha = 1f
-                                suggestionsRow.visibility = View.VISIBLE
-                                updateSuggestions()
-                            }.start()
+                        v.animate().translationX(targetX).translationY(targetY).alpha(0f).setDuration(90L).withEndAction {
+                            v.visibility = View.GONE
+                            v.translationX = 0f
+                            v.translationY = 0f
+                            v.alpha = 1f
+                            suggestionsRow.visibility = View.VISIBLE
+                            updateSuggestions()
+                        }.start()
                     } else {
-                        // Snap back
-                        v.animate()
-                            .translationX(0f)
-                            .translationY(0f)
-                            .alpha(1f)
-                            .setDuration(90L)
-                            .start()
+                        v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(85L).start()
                     }
                     true
                 }
@@ -402,13 +626,13 @@ class GlassKeyboardService : InputMethodService() {
             lastNavBottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
             applyRootPadding()
             clearParentBackgrounds(view)
-            view.post { applyWindowTransparency() }
+            view.post { applyWindowThemeAndBlur() }
             WindowInsetsCompat.CONSUMED
         }
 
         rootView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (KeyboardPrefs.isTransparencyEnabled(this)) {
-                applyWindowTransparency()
+            if (FrostPrefs.isTransparencyEnabled(this)) {
+                applyWindowThemeAndBlur()
             }
         }
     }
@@ -440,21 +664,49 @@ class GlassKeyboardService : InputMethodService() {
         if (!::rootView.isInitialized) return
         val d = resources.displayMetrics.density
 
-        val keyH = (KeyboardPrefs.getKeyHeightDp(this) * d).toInt()
-        val rowGap = (KeyboardPrefs.getRowGapVDp(this) * d).toInt()
-        val sugH = (KeyboardPrefs.getSugHeightDp(this) * d).toInt()
-        val bottomH = (KeyboardPrefs.getBottomHeightDp(this) * d).toInt()
-        val keyGapH = (KeyboardPrefs.getKeyGapHDp(this) * d).toInt()
-        val radiusPx = KeyboardPrefs.getKeyRadiusDp(this) * d
-        val isGlass = KeyboardPrefs.isTransparencyEnabled(this)
+        val keyH = (FrostPrefs.getKeyHeightDp(this) * d).toInt()
+        val rowGap = (FrostPrefs.getRowGapVDp(this) * d).toInt()
+        val sugH = (FrostPrefs.getSugHeightDp(this) * d).toInt()
+        val bottomH = (FrostPrefs.getBottomHeightDp(this) * d).toInt()
+        val keyGapH = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
+        val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
+        val theme = FrostPrefs.getThemeMode(this)
+        val showNumbers = FrostPrefs.isShowNumberRow(this)
+        val showCommaPeriod = FrostPrefs.isShowCommaPeriod(this)
 
-        // Resize suggestion bar
+        txtSpaceLang.text = FrostPrefs.getCurrentLanguage(this)
+        btnMic.visibility = if (FrostPrefs.isVoiceMicVisible(this)) View.VISIBLE else View.GONE
+
+        // Number row visibility & height
+        numberRow.visibility = if (showNumbers) View.VISIBLE else View.GONE
+        val numH = (keyH * 0.84f).toInt().coerceAtLeast((30 * d).toInt())
+        (numberRow.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = numH
+            lp.bottomMargin = (rowGap * 0.8f).toInt().coerceAtLeast((4 * d).toInt())
+            numberRow.layoutParams = lp
+        }
+
+        // Comma & Period keys flanking Spacebar
+        btnComma.visibility = if (showCommaPeriod) View.VISIBLE else View.GONE
+        btnPeriod.visibility = if (showCommaPeriod) View.VISIBLE else View.GONE
+        (btnSpace.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = if (showCommaPeriod) 3.65f else 4.95f
+            btnSpace.layoutParams = lp
+        }
+        (btnSymbols.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = if (showCommaPeriod) 2.1f else 2.45f
+            btnSymbols.layoutParams = lp
+        }
+        (btnReturn.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = if (showCommaPeriod) 2.1f else 2.45f
+            btnReturn.layoutParams = lp
+        }
+
         (suggestionBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.height = sugH
             suggestionBar.layoutParams = lp
         }
 
-        // Resize key rows & row gaps
         listOf(row1, row2, row3Container).forEach { r ->
             (r.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.height = keyH
@@ -472,90 +724,129 @@ class GlassKeyboardService : InputMethodService() {
             bottomUtilityBar.layoutParams = lp
         }
 
-        // Keep emoji drawer matched to total main keyboard height
-        val drawerH = (keyH * 4) + (rowGap * 3) + bottomH + (8 * d).toInt()
+        val extraNumH = if (showNumbers) (numH + rowGap) else 0
+        val drawerH = (keyH * 4) + (rowGap * 3) + bottomH + extraNumH + (8 * d).toInt()
         (emojiDrawerContainer.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.height = drawerH
             emojiDrawerContainer.layoutParams = lp
         }
 
-        // Dynamically build keycap drawables matching chosen corner radius + solid/glass look
-        letterKeys.forEach { tv ->
-            tv.background = createKeyDrawable(radiusPx, isAction = false, isGlass = isGlass)
+        numberKeys.forEach { tv ->
+            tv.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
             (tv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.setMargins(keyGapH, 0, keyGapH, 0)
                 tv.layoutParams = lp
             }
         }
 
-        btnShiftContainer.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
-        btnBackspace.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
-        btnSymbols.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
-        btnSpace.background = createKeyDrawable(radiusPx, isAction = false, isGlass = isGlass)
-        btnReturn.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
-        btnEmojiBackAbc.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
-        btnEmojiBackspace.background = createKeyDrawable(radiusPx, isAction = true, isGlass = isGlass)
-
-        refreshKeyLabels()
-        applyRootPadding()
-        applyWindowTransparency()
-    }
-
-    private fun createKeyDrawable(radiusPx: Float, isAction: Boolean, isGlass: Boolean): Drawable {
-        val d = resources.displayMetrics.density
-        val normalBg = if (isGlass) {
-            val shadow = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = radiusPx + 0.4f * d
-                setColor(Color.argb(64, 0, 0, 0))
-            }
-            val topRim = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(72, 255, 255, 255), Color.argb(14, 255, 255, 255))
-            ).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = radiusPx
-            }
-            val faceTop = if (isAction) Color.argb(76, 130, 134, 144) else Color.argb(92, 142, 146, 156)
-            val faceBot = if (isAction) Color.argb(64, 108, 112, 122) else Color.argb(78, 118, 122, 132)
-            val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = (radiusPx - 0.3f * d).coerceAtLeast(1f)
-            }
-            LayerDrawable(arrayOf(shadow, topRim, face)).apply {
-                setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
-                setLayerInset(1, 0, 0, 0, (0.9f * d).toInt())
-                setLayerInset(2, (0.6f * d).toInt(), (0.7f * d).toInt(), (0.6f * d).toInt(), (1.1f * d).toInt())
-            }
-        } else {
-            val shadow = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = radiusPx + 0.3f * d
-                setColor(Color.parseColor("#151517"))
-            }
-            val rimTop = if (isAction) Color.parseColor("#505053") else Color.parseColor("#525255")
-            val rimBot = if (isAction) Color.parseColor("#424244") else Color.parseColor("#434345")
-            val rim = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(rimTop, rimBot)).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = radiusPx
-            }
-            val faceTop = if (isAction) Color.parseColor("#474749") else Color.parseColor("#48484A")
-            val faceBot = if (isAction) Color.parseColor("#434345") else Color.parseColor("#444446")
-            val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = (radiusPx - 0.2f * d).coerceAtLeast(1f)
-            }
-            LayerDrawable(arrayOf(shadow, rim, face)).apply {
-                setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
-                setLayerInset(1, 0, 0, 0, (0.9f * d).toInt())
-                setLayerInset(2, 0, (0.6f * d).toInt(), 0, (1f * d).toInt())
+        letterKeys.forEach { tv ->
+            tv.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
+            (tv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.setMargins(keyGapH, 0, keyGapH, 0)
+                tv.layoutParams = lp
             }
         }
 
+        btnShiftContainer.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnBackspace.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnSymbols.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnComma.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnSpace.background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
+        btnPeriod.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnReturn.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnEmojiBackAbc.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+        btnEmojiBackspace.background = createKeyDrawable(radiusPx, isAction = true, theme = theme)
+
+        refreshKeyLabels()
+        applyRootPadding()
+        applyWindowThemeAndBlur()
+    }
+
+    private fun createKeyDrawable(radiusPx: Float, isAction: Boolean, theme: String): Drawable {
+        val d = resources.displayMetrics.density
+        val normalBg = when (theme) {
+            "BlurGlass" -> {
+                val shadow = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx + 0.4f * d
+                    setColor(Color.argb(64, 0, 0, 0))
+                }
+                val topRim = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.argb(72, 255, 255, 255), Color.argb(14, 255, 255, 255))
+                ).apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx
+                }
+                val faceTop = if (isAction) Color.argb(78, 130, 134, 144) else Color.argb(96, 142, 146, 156)
+                val faceBot = if (isAction) Color.argb(66, 108, 112, 122) else Color.argb(80, 118, 122, 132)
+                val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = (radiusPx - 0.3f * d).coerceAtLeast(1f)
+                }
+                LayerDrawable(arrayOf(shadow, topRim, face)).apply {
+                    setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
+                    setLayerInset(1, 0, 0, 0, (0.9f * d).toInt())
+                    setLayerInset(2, (0.6f * d).toInt(), (0.7f * d).toInt(), (0.6f * d).toInt(), (1.1f * d).toInt())
+                }
+            }
+            "Oled" -> {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx
+                    setColor(if (isAction) Color.parseColor("#18181B") else Color.parseColor("#222226"))
+                    setStroke((0.7f * d).toInt().coerceAtLeast(1), Color.parseColor("#323238"))
+                }
+            }
+            "Frost" -> {
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.parseColor(if (isAction) "#21364E" else "#2A4563"),
+                        Color.parseColor(if (isAction) "#1B2D42" else "#223A54")
+                    )
+                ).apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx
+                    setStroke((0.8f * d).toInt().coerceAtLeast(1), Color.parseColor("#4775A6"))
+                }
+            }
+            else -> {
+                val shadow = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx + 0.3f * d
+                    setColor(Color.parseColor("#151517"))
+                }
+                val rimTop = if (isAction) Color.parseColor("#505053") else Color.parseColor("#525255")
+                val rimBot = if (isAction) Color.parseColor("#424244") else Color.parseColor("#434345")
+                val rim = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(rimTop, rimBot)).apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = radiusPx
+                }
+                val faceTop = if (isAction) Color.parseColor("#474749") else Color.parseColor("#48484A")
+                val faceBot = if (isAction) Color.parseColor("#434345") else Color.parseColor("#444446")
+                val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = (radiusPx - 0.2f * d).coerceAtLeast(1f)
+                }
+                LayerDrawable(arrayOf(shadow, rim, face)).apply {
+                    setLayerInset(0, 0, (1f * d).toInt(), 0, 0)
+                    setLayerInset(1, 0, 0, 0, (0.9f * d).toInt())
+                    setLayerInset(2, 0, (0.6f * d).toInt(), 0, (1f * d).toInt())
+                }
+            }
+        }
+
+        val pressedColor = when (theme) {
+            "BlurGlass" -> Color.argb(152, 175, 178, 188)
+            "Frost" -> Color.parseColor("#426C99")
+            "Oled" -> Color.parseColor("#3A3A42")
+            else -> Color.parseColor("#646468")
+        }
         val pressedBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radiusPx
-            setColor(if (isGlass) Color.argb(150, 175, 178, 188) else Color.parseColor("#646468"))
+            setColor(pressedColor)
         }
 
         return StateListDrawable().apply {
@@ -564,7 +855,7 @@ class GlassKeyboardService : InputMethodService() {
         }
     }
 
-    private fun applyWindowTransparency() {
+    private fun applyWindowThemeAndBlur() {
         val win = window?.window ?: return
 
         WindowCompat.setDecorFitsSystemWindows(win, false)
@@ -582,23 +873,36 @@ class GlassKeyboardService : InputMethodService() {
         win.decorView.setBackgroundColor(Color.TRANSPARENT)
         clearParentBackgrounds(rootView)
 
-        if (!KeyboardPrefs.isTransparencyEnabled(this)) {
-            SamsungBlurHelper.clearAllBlur(win, rootView)
-            rootView.setBackgroundResource(R.drawable.bg_keyboard_solid)
-            KeyboardPrefs.setLastBlurStatus(this, "Solid Matte Mode (Transparency Off)")
-        } else {
-            val blurRadius = KeyboardPrefs.getBlurRadius(this)
-            val tintPercent = KeyboardPrefs.getTintPercent(this)
-            val topCornerPx = 20f * resources.displayMetrics.density
-            val status = SamsungBlurHelper.applyGlassBlur(
-                context = this,
-                win = win,
-                targetView = rootView,
-                blurRadius = blurRadius,
-                tintPercent = tintPercent,
-                topCornerPx = topCornerPx
-            )
-            KeyboardPrefs.setLastBlurStatus(this, status)
+        when (FrostPrefs.getThemeMode(this)) {
+            "BlurGlass" -> {
+                val blurRadius = FrostPrefs.getBlurRadius(this)
+                val tintPercent = FrostPrefs.getTintPercent(this)
+                val topCornerPx = 20f * resources.displayMetrics.density
+                val status = SamsungBlurHelper.applyGlassBlur(
+                    context = this,
+                    win = win,
+                    targetView = rootView,
+                    blurRadius = blurRadius,
+                    tintPercent = tintPercent,
+                    topCornerPx = topCornerPx
+                )
+                FrostPrefs.setLastBlurStatus(this, status)
+            }
+            "Oled" -> {
+                SamsungBlurHelper.clearAllBlur(win, rootView)
+                rootView.setBackgroundResource(R.drawable.bg_keyboard_oled)
+                FrostPrefs.setLastBlurStatus(this, "OLED Pure Black Mode")
+            }
+            "Frost" -> {
+                SamsungBlurHelper.clearAllBlur(win, rootView)
+                rootView.setBackgroundResource(R.drawable.bg_keyboard_frost)
+                FrostPrefs.setLastBlurStatus(this, "Frost Ice Theme")
+            }
+            else -> {
+                SamsungBlurHelper.clearAllBlur(win, rootView)
+                rootView.setBackgroundResource(R.drawable.bg_keyboard_solid)
+                FrostPrefs.setLastBlurStatus(this, "Solid Matte Mode")
+            }
         }
     }
 
@@ -621,7 +925,7 @@ class GlassKeyboardService : InputMethodService() {
     }
 
     private fun showKeyPopup(anchor: View, label: String) {
-        if (!KeyboardPrefs.isPopupsEnabled(this)) return
+        if (!FrostPrefs.isPopupsEnabled(this)) return
         if (!rootView.isAttachedToWindow) return
 
         hidePopupRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -684,7 +988,7 @@ class GlassKeyboardService : InputMethodService() {
                     ic.deleteSurroundingText(partial.length, 0)
                 }
                 ic.commitText("$chosen ", 1)
-                predictor.learn(chosen)
+                if (!chosen.contains(" ")) predictor.learn(chosen)
 
                 if (isShifted && !isCapsLock) {
                     isShifted = false
@@ -736,9 +1040,31 @@ class GlassKeyboardService : InputMethodService() {
             applySizingAndAppearance()
         }
 
+        btnComma.setOnClickListener {
+            performFeedback(it, KeySoundType.LETTER)
+            commitCharacter(",")
+        }
+
+        btnPeriod.setOnClickListener {
+            performFeedback(it, KeySoundType.LETTER)
+            commitCharacter(".")
+        }
+
+        // Spacebar: Tap, Double-Tap Period, Swipe Cursor Control, Long-Press Language Cycle!
         val swipeStepPx = 14f * resources.displayMetrics.density
         var lastTrackX = 0f
         var didSwipeCursor = false
+        var didLongPressLang = false
+        val longPressLangRunnable = Runnable {
+            if (!didSwipeCursor && FrostPrefs.getActiveLanguages(this).size > 1) {
+                didLongPressLang = true
+                val nextLang = FrostPrefs.cycleLanguage(this)
+                txtSpaceLang.text = nextLang
+                performFeedback(btnSpace, KeySoundType.MODIFIER)
+                buildKeyRows()
+                applySizingAndAppearance()
+            }
+        }
 
         btnSpace.setOnTouchListener { v, event ->
             when (event.action) {
@@ -746,35 +1072,42 @@ class GlassKeyboardService : InputMethodService() {
                     v.isPressed = true
                     lastTrackX = event.x
                     didSwipeCursor = false
+                    didLongPressLang = false
+                    mainHandler.postDelayed(longPressLangRunnable, 480L)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.x - lastTrackX
-                    if (abs(dx) >= swipeStepPx) {
-                        didSwipeCursor = true
-                        val steps = (dx / swipeStepPx).toInt()
-                        val keyCode = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
-                        repeat(abs(steps)) {
-                            currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-                            currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+                    if (FrostPrefs.isSpaceCursorSwipe(this)) {
+                        val dx = event.x - lastTrackX
+                        if (abs(dx) >= swipeStepPx) {
+                            mainHandler.removeCallbacks(longPressLangRunnable)
+                            didSwipeCursor = true
+                            val steps = (dx / swipeStepPx).toInt()
+                            val keyCode = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+                            repeat(abs(steps)) {
+                                currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+                                currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+                            }
+                            if (FrostPrefs.isHapticsEnabled(this)) {
+                                v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            }
+                            lastTrackX = event.x
                         }
-                        if (KeyboardPrefs.isHapticsEnabled(this)) {
-                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        }
-                        lastTrackX = event.x
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    mainHandler.removeCallbacks(longPressLangRunnable)
                     v.isPressed = false
-                    if (!didSwipeCursor) {
+                    if (!didSwipeCursor && !didLongPressLang) {
                         handleSpacebarTap(v)
-                    } else {
+                    } else if (didSwipeCursor) {
                         updateSuggestions()
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(longPressLangRunnable)
                     v.isPressed = false
                     true
                 }
@@ -804,11 +1137,33 @@ class GlassKeyboardService : InputMethodService() {
             toggleEmojiDrawer(!isEmojiOpen)
         }
 
-        rootView.findViewById<ImageButton>(R.id.btnMic).setOnClickListener {
+        btnMic.setOnClickListener {
             performFeedback(it, KeySoundType.MODIFIER)
-            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showInputMethodPicker()
+            triggerVoiceInput()
         }
+    }
+
+    private fun triggerVoiceInput() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        if (FrostPrefs.isVoiceDirectMode(this)) {
+            // Try switching directly to an enabled Voice Input IME subtype (e.g., Google Voice Typing)
+            val enabledImis = imm.enabledInputMethodList
+            for (imi in enabledImis) {
+                val subtypes = imm.getEnabledInputMethodSubtypeList(imi, true)
+                for (st in subtypes) {
+                    if (st.mode.equals("voice", ignoreCase = true)) {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                switchInputMethod(imi.id, st)
+                                return
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
+        }
+        imm.showInputMethodPicker()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -841,10 +1196,22 @@ class GlassKeyboardService : InputMethodService() {
 
         val typedWord = predictor.extractCurrentWord(before)
         if (typedWord.isNotEmpty()) {
+            // Auto-expand matching snippet on space if enabled!
+            if (FrostPrefs.isSnippetsAutoExpand(this)) {
+                val expansion = predictor.findExactSnippet(typedWord)
+                if (expansion != null) {
+                    ic.deleteSurroundingText(typedWord.length, 0)
+                    ic.commitText("$expansion ", 1)
+                    lastSpaceTapTime = now
+                    updateSuggestions()
+                    return
+                }
+            }
             predictor.learn(typedWord)
         }
 
-        if (now - lastSpaceTapTime < 320L &&
+        if (FrostPrefs.isDoubleSpacePeriod(this) &&
+            now - lastSpaceTapTime < 320L &&
             before.length >= 2 &&
             before.endsWith(" ") &&
             before[before.length - 2].isLetterOrDigit()
@@ -891,12 +1258,77 @@ class GlassKeyboardService : InputMethodService() {
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildNumberRow() {
+        numberRow.removeAllViews()
+        numberKeys.clear()
+        val d = resources.displayMetrics.density
+        val marginPx = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
+        val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
+        val theme = FrostPrefs.getThemeMode(this)
+
+        numberRowKeys.forEach { num ->
+            val tv = TextView(this).apply {
+                text = num
+                textSize = 17.5f
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    setMargins(marginPx, 0, marginPx, 0)
+                }
+                setOnTouchListener { v, event ->
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> {
+                            v.isPressed = true
+                            performFeedback(v, KeySoundType.LETTER)
+                            showKeyPopup(v, num)
+                            true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            v.isPressed = false
+                            hideKeyPopupDelayed()
+                            commitCharacter(num)
+                            true
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            v.isPressed = false
+                            dismissPopupImmediately()
+                            true
+                        }
+                        else -> false
+                    }
+                }
+            }
+            numberKeys.add(tv)
+            numberRow.addView(tv)
+        }
+    }
+
+    private fun getAlphaRowsForLanguage(): List<List<String>> {
+        return when (FrostPrefs.getCurrentLanguage(this)) {
+            "DE" -> alphaRowsDe
+            "FR" -> alphaRowsFr
+            "ES" -> alphaRowsEs
+            "HI" -> alphaRowsHi
+            else -> alphaRowsEn
+        }
+    }
+
     private fun buildKeyRows() {
         val rows = when (mode) {
-            KeyboardMode.ALPHA -> alphaRows
+            KeyboardMode.ALPHA -> getAlphaRowsForLanguage()
             KeyboardMode.SYMBOLS_1 -> symbolRows1
             KeyboardMode.SYMBOLS_2 -> symbolRows2
         }
+        val d = resources.displayMetrics.density
+        val r2Pad = if (rows[1].size >= 10) (2 * d).toInt() else (18 * d).toInt()
+        row2.setPadding(r2Pad, 0, r2Pad, 0)
+
         letterKeys.clear()
         populateRow(row1, rows[0])
         populateRow(row2, rows[1])
@@ -908,19 +1340,19 @@ class GlassKeyboardService : InputMethodService() {
     private fun populateRow(container: LinearLayout, keys: List<String>) {
         container.removeAllViews()
         val d = resources.displayMetrics.density
-        val marginPx = (KeyboardPrefs.getKeyGapHDp(this) * d).toInt()
-        val radiusPx = KeyboardPrefs.getKeyRadiusDp(this) * d
-        val isGlass = KeyboardPrefs.isTransparencyEnabled(this)
+        val marginPx = (FrostPrefs.getKeyGapHDp(this) * d).toInt()
+        val radiusPx = FrostPrefs.getKeyRadiusDp(this) * d
+        val theme = FrostPrefs.getThemeMode(this)
 
         keys.forEach { rawLabel ->
             val keyView = TextView(this).apply {
                 text = rawLabel
-                textSize = KeyboardPrefs.getKeyFontSp(this@GlassKeyboardService).toFloat()
+                textSize = FrostPrefs.getKeyFontSp(this@FrostKeyboardService).toFloat()
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
-                background = createKeyDrawable(radiusPx, isAction = false, isGlass = isGlass)
+                background = createKeyDrawable(radiusPx, isAction = false, theme = theme)
                 isClickable = true
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(
@@ -972,7 +1404,7 @@ class GlassKeyboardService : InputMethodService() {
     }
 
     private fun refreshKeyLabels() {
-        val baseSp = KeyboardPrefs.getKeyFontSp(this).toFloat()
+        val baseSp = FrostPrefs.getKeyFontSp(this).toFloat()
         when (mode) {
             KeyboardMode.ALPHA -> {
                 imgShift.visibility = View.VISIBLE
@@ -1007,7 +1439,7 @@ class GlassKeyboardService : InputMethodService() {
     }
 
     private fun checkAutoCapitalize(info: EditorInfo?) {
-        if (!KeyboardPrefs.isAutoCapEnabled(this) || mode != KeyboardMode.ALPHA || isCapsLock) return
+        if (!FrostPrefs.isAutoCapEnabled(this) || mode != KeyboardMode.ALPHA || isCapsLock) return
         val ic = currentInputConnection ?: return
         val inputType = info?.inputType ?: 0
         val capsFlag = inputType and (
@@ -1096,7 +1528,7 @@ class GlassKeyboardService : InputMethodService() {
         }
 
         val emojis = if (selectedEmojiTab == 0) {
-            KeyboardPrefs.getRecentEmojis(this)
+            FrostPrefs.getRecentEmojis(this)
         } else {
             EmojiData.categories[selectedEmojiTab].emojis
         }
@@ -1106,7 +1538,7 @@ class GlassKeyboardService : InputMethodService() {
             override fun getItem(position: Int): Any = emojis[position]
             override fun getItemId(position: Int): Long = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-                val tv = (convertView as? TextView) ?: TextView(this@GlassKeyboardService).apply {
+                val tv = (convertView as? TextView) ?: TextView(this@FrostKeyboardService).apply {
                     textSize = 24f
                     gravity = Gravity.CENTER
                     setPadding(0, 10, 0, 10)
@@ -1117,7 +1549,7 @@ class GlassKeyboardService : InputMethodService() {
                 tv.setOnClickListener {
                     performFeedback(it, KeySoundType.LETTER)
                     currentInputConnection?.commitText(emoji, 1)
-                    KeyboardPrefs.addRecentEmoji(this@GlassKeyboardService, emoji)
+                    FrostPrefs.addRecentEmoji(this@FrostKeyboardService, emoji)
                 }
                 return tv
             }
@@ -1125,13 +1557,12 @@ class GlassKeyboardService : InputMethodService() {
     }
 
     private fun performFeedback(view: View, type: KeySoundType) {
-        // Real Taptic Vibration (works even if Samsung system touch feedback is turned down)
-        if (KeyboardPrefs.isHapticsEnabled(this)) {
-            val durMs = KeyboardPrefs.getVibrationMs(this).toLong()
+        if (FrostPrefs.isHapticsEnabled(this)) {
+            val durMs = FrostPrefs.getVibrationMs(this).toLong()
             val vib = vibrator
             if (vib != null && vib.hasVibrator()) {
                 try {
-                    val amp = if (type == KeySoundType.LETTER) 135 else 165
+                    val amp = if (type == KeySoundType.LETTER) 130 else 160
                     vib.vibrate(VibrationEffect.createOneShot(durMs, amp))
                 } catch (_: Exception) {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1141,9 +1572,8 @@ class GlassKeyboardService : InputMethodService() {
             }
         }
 
-        // Authentic low-latency iOS keyboard click sound via SoundPool
-        if (KeyboardPrefs.isSoundEnabled(this)) {
-            val vol = KeyboardPrefs.getSoundVolume(this) / 100f
+        if (FrostPrefs.isSoundEnabled(this)) {
+            val vol = FrostPrefs.getSoundVolume(this) / 100f
             val sid = when (type) {
                 KeySoundType.LETTER -> soundClickId
                 KeySoundType.DELETE -> soundDeleteId

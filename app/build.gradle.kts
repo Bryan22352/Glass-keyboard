@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.example.glasskeyboard"
+    namespace = "com.example.frostkeys"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.glasskeyboard"
+        applicationId = "com.example.frostkeys"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "7.0"
+        versionCode = 8
+        versionName = "8.0"
     }
 
     buildTypes {
