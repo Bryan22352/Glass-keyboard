@@ -103,21 +103,28 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyExpressiveAppStyle() {
         val d = resources.displayMetrics.density
-        val accentContainer = MaterialExpressiveHelper.getAccentContainerDark(this)
-        val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
+        val m3On = FrostPrefs.isM3ExpressiveEnabled(this) && FrostPrefs.isDynamicColorAppEnabled(this)
+        if (m3On) {
+            val accentContainer = MaterialExpressiveHelper.getAccentContainerDark(this)
+            val accentSoft = MaterialExpressiveHelper.getAccentSoftTint(this)
 
-        btnQuickSetup.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 17f * d
-            setColor(accentContainer)
-            setStroke((1f * d).toInt().coerceAtLeast(1), accentSoft)
-        }
-        btnQuickSetup.setTextColor(accentSoft)
+            btnQuickSetup.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 17f * d
+                setColor(accentContainer)
+                setStroke((1f * d).toInt().coerceAtLeast(1), accentSoft)
+            }
+            btnQuickSetup.setTextColor(accentSoft)
 
-        fabTestKeyboard.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(accentContainer)
-            setStroke((1.2f * d).toInt().coerceAtLeast(1), accentSoft)
+            fabTestKeyboard.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(accentContainer)
+                setStroke((1.2f * d).toInt().coerceAtLeast(1), accentSoft)
+            }
+        } else {
+            btnQuickSetup.setBackgroundResource(R.drawable.bg_btn_frost)
+            btnQuickSetup.setTextColor(Color.parseColor("#D4EEFF"))
+            fabTestKeyboard.setBackgroundResource(R.drawable.bg_fab_keyboard)
         }
         buildTestFieldChips()
     }

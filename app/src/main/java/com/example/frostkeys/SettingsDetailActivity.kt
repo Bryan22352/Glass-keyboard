@@ -336,26 +336,57 @@ class SettingsDetailActivity : AppCompatActivity() {
         }
     }
 
-    // --- 5. APPEARANCE (THEMES + MATERIAL 3 EXPRESSIVE + iOS FONT + BOLD TEXT + iOS EMOJIS) ---
+    // --- 5. APPEARANCE (iOS DEFAULT + OPTIONAL MATERIAL 3 TOGGLE + iOS FONT + BOLD TEXT + iOS EMOJIS) ---
     private fun buildAppearancePage() {
         tvDetailTitle.text = "Appearance"
+
+        addSectionLabel("STYLE MODE (iOS DEFAULT)")
+        val m3MasterCard = addGroupCard()
+        val m3On = FrostPrefs.isM3ExpressiveEnabled(this)
+        addSwitchRow(m3MasterCard, "Material 3 Expressive (Optional)", m3On) { enabled ->
+            FrostPrefs.setM3ExpressiveEnabled(this, enabled)
+            renderCurrentPage()
+        }
+        if (m3On) {
+            addDivider(m3MasterCard)
+            addSwitchRow(m3MasterCard, "Dynamic Wallpaper Colors", FrostPrefs.isDynamicColorAppEnabled(this)) {
+                FrostPrefs.setDynamicColorAppEnabled(this, it)
+                renderCurrentPage()
+            }
+            addDivider(m3MasterCard)
+            addSwitchRow(m3MasterCard, "Expressive Spring Key Physics", FrostPrefs.isExpressiveSpringEnabled(this)) {
+                FrostPrefs.setExpressiveSpringEnabled(this, it)
+            }
+            addDivider(m3MasterCard)
+            addSwitchRow(m3MasterCard, "Expressive Pill Modifiers", FrostPrefs.isExpressivePillKeysEnabled(this)) {
+                FrostPrefs.setExpressivePillKeysEnabled(this, it)
+            }
+            addDivider(m3MasterCard)
+            addSwitchRow(m3MasterCard, "Floating Suggestion Chips", FrostPrefs.isExpressiveSugChipsEnabled(this)) {
+                FrostPrefs.setExpressiveSugChipsEnabled(this, it)
+            }
+        }
+        addHintText(
+            if (m3On) "Material 3 Expressive is ON. Turn it off anytime to return instantly to classic iOS."
+            else "Pure iOS style is active by default. Flip Material 3 Expressive on anytime for dynamic wallpaper colors, pill keys, floating chips & spring bounce."
+        )
+
         addSectionLabel("KEYBOARD THEME")
         val themeCard = addGroupCard()
-        val cur = FrostPrefs.getThemeMode(this)
+        val cur = FrostPrefs.resolveEffectiveTheme(this)
         val themes = listOf(
-            "Solid" to "Solid Matte Dark (Default)",
-            "Light" to "Light Mode (iOS Light · Outlined Emoji)",
+            "Solid" to "iOS Dark Matte (Default)",
+            "Light" to "iOS Light Mode (Outlined Emoji)",
             "Auto" to "Auto (Follow System Dark / Light)",
-            "ExpressiveDark" to "Material Expressive Dark (Wallpaper Dynamic)",
-            "ExpressiveLight" to "Material Expressive Light (Wallpaper Dynamic)",
             "BlurGlass" to "Blur Glass Dark (One UI 8 Blur)",
             "BlurGlassLight" to "Blur Glass Light (One UI 8 Light Blur)",
             "Oled" to "OLED Pure Black",
             "Frost" to "Frost Ice Blue"
         )
+        val savedRaw = FrostPrefs.getThemeMode(this)
         themes.forEachIndexed { idx, (key, title) ->
             if (idx > 0) addDivider(themeCard)
-            addChoiceRow(themeCard, title, cur == key) {
+            addChoiceRow(themeCard, title, savedRaw == key || (savedRaw !in themes.map { it.first } && cur == key)) {
                 FrostPrefs.setThemeMode(this, key)
                 renderCurrentPage()
             }
@@ -398,26 +429,6 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
             importUiFontLauncher.launch(intent)
         }
-
-        addSectionLabel("MATERIAL 3 EXPRESSIVE")
-        val expCard = addGroupCard()
-        addSwitchRow(expCard, "Expressive Spring Key Physics", FrostPrefs.isExpressiveSpringEnabled(this)) {
-            FrostPrefs.setExpressiveSpringEnabled(this, it)
-        }
-        addDivider(expCard)
-        addSwitchRow(expCard, "Expressive Pill Modifiers (Space / Shift / Action)", FrostPrefs.isExpressivePillKeysEnabled(this)) {
-            FrostPrefs.setExpressivePillKeysEnabled(this, it)
-        }
-        addDivider(expCard)
-        addSwitchRow(expCard, "Floating Expressive Suggestion Chips", FrostPrefs.isExpressiveSugChipsEnabled(this)) {
-            FrostPrefs.setExpressiveSugChipsEnabled(this, it)
-        }
-        addDivider(expCard)
-        addSwitchRow(expCard, "Dynamic Wallpaper Accent Color", FrostPrefs.isDynamicColorAppEnabled(this)) {
-            FrostPrefs.setDynamicColorAppEnabled(this, it)
-            renderCurrentPage()
-        }
-        addHintText("Expressive Spring Physics, Pill Modifiers, and Floating Chips work on top of ANY theme (including Solid Matte and Light Mode).")
 
         addSectionLabel("iOS EMOJIS")
         val emojiCard = addGroupCard()

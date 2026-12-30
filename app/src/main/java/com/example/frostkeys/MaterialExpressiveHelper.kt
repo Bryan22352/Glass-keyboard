@@ -27,7 +27,7 @@ object MaterialExpressiveHelper {
     )
 
     fun getAccentColor(context: Context): Int {
-        if (FrostPrefs.isDynamicColorAppEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (FrostPrefs.isM3ExpressiveEnabled(context) && FrostPrefs.isDynamicColorAppEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return try {
                 ContextCompat.getColor(context, android.R.color.system_accent1_500)
             } catch (_: Exception) {
@@ -38,7 +38,7 @@ object MaterialExpressiveHelper {
     }
 
     fun getAccentSoftTint(context: Context): Int {
-        if (FrostPrefs.isDynamicColorAppEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (FrostPrefs.isM3ExpressiveEnabled(context) && FrostPrefs.isDynamicColorAppEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return try {
                 ContextCompat.getColor(context, android.R.color.system_accent1_200)
             } catch (_: Exception) {
@@ -49,7 +49,7 @@ object MaterialExpressiveHelper {
     }
 
     fun getAccentContainerDark(context: Context): Int {
-        if (FrostPrefs.isDynamicColorAppEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (FrostPrefs.isM3ExpressiveEnabled(context) && FrostPrefs.isDynamicColorAppEnabled(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return try {
                 ContextCompat.getColor(context, android.R.color.system_accent1_800)
             } catch (_: Exception) {
