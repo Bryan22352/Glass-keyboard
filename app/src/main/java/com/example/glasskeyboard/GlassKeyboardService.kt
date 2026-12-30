@@ -177,10 +177,10 @@ class GlassKeyboardService : InputMethodService() {
 
     private fun setupEdgeToEdgeInsets() {
         val density = resources.displayMetrics.density
-        val baseStart = (4 * density).toInt()
-        val baseTop = (4 * density).toInt()
-        val baseEnd = (4 * density).toInt()
-        val baseBottom = (6 * density).toInt()
+        val baseStart = (5 * density).toInt()
+        val baseTop = (2 * density).toInt()
+        val baseEnd = (5 * density).toInt()
+        val baseBottom = (2 * density).toInt()
 
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
@@ -537,12 +537,12 @@ class GlassKeyboardService : InputMethodService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun populateRow(container: LinearLayout, keys: List<String>) {
         container.removeAllViews()
-        val marginPx = (2.6f * resources.displayMetrics.density).toInt()
+        val marginPx = (3.0f * resources.displayMetrics.density).toInt()
 
         keys.forEach { rawLabel ->
             val keyView = TextView(this).apply {
                 text = rawLabel
-                textSize = 23f
+                textSize = 21f
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
                 setTextColor(Color.WHITE)
@@ -614,7 +614,7 @@ class GlassKeyboardService : InputMethodService() {
                 letterKeys.forEach { tv ->
                     val current = tv.text.toString()
                     tv.text = if (upper) current.uppercase() else current.lowercase()
-                    tv.textSize = if (upper) 21f else 23f
+                    tv.textSize = if (upper) 19f else 21f
                 }
             }
             KeyboardMode.SYMBOLS_1 -> {
