@@ -10,7 +10,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.GradientDrawable
 import android.widget.HorizontalScrollView
 import androidx.core.view.WindowCompat
 import android.media.AudioAttributes
