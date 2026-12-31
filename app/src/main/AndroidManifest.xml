@@ -6,7 +6,7 @@
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Frost Keys"
+        android:label="Project X"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.FrostKeys.Ime">
@@ -31,7 +31,7 @@
         <service
             android:name=".FrostKeyboardService"
             android:exported="true"
-            android:label="Frost Keys"
+            android:label="Project X"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
@@ -44,7 +44,7 @@
         <service
             android:name=".OtpNotificationListener"
             android:exported="true"
-            android:label="Frost Keys OTP Auto-Detect"
+            android:label="Project X OTP Auto-Detect"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

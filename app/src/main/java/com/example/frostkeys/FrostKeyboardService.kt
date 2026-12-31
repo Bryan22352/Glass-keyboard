@@ -91,7 +91,7 @@ class FrostKeyboardService : InputMethodService() {
         val spaceCursorSwipe: Boolean = true,
         val smartFieldAdapt: Boolean = true,
         val accessoryToolbarEnabled: Boolean = false,
-        val emojiKeyOnRow4: Boolean = true,
+        val emojiKeyOnRow4: Boolean = false,
         val autoCap: Boolean = true,
         val snippetsAutoExpand: Boolean = true,
         val autoHideSugBar: Boolean = false,
@@ -104,11 +104,11 @@ class FrostKeyboardService : InputMethodService() {
         val showSubHints: Boolean = false,
         val effectiveTheme: String = "Solid",
         val keyFontSp: Float = 21f,
-        val sugHeightDp: Int = 44,
-        val kbCornerRadiusDp: Int = 28,
-        val kbBottomCornerRadiusDp: Int = 28,
+        val sugHeightDp: Int = 38,
+        val kbCornerRadiusDp: Int = 20,
+        val kbBottomCornerRadiusDp: Int = 0,
         val ios27GlassSheen: Boolean = true,
-        val blueEnterAlways: Boolean = true,
+        val blueEnterAlways: Boolean = false,
         val darkKeyTint: Boolean = false,
         val keyTintOpacity: Int = 75,
         val keyBorderRim: Boolean = true,
@@ -122,12 +122,15 @@ class FrostKeyboardService : InputMethodService() {
         val keyPopupAnim: String = "ios_scale",
         val sugAnim: String = "ios_slide",
         val drawerAnim: String = "ios_smooth",
-        val pillAnim: String = "spring_pop"
+        val pillAnim: String = "spring_pop",
+        val modeTransAnim: Boolean = true
     )
 
-    private val decelInterpolator = DecelerateInterpolator(1.6f)
-    private val springInterpolator = OvershootInterpolator(2.0f)
-    private val softSpringInterpolator = OvershootInterpolator(1.35f)
+    private val decelInterpolator = IosMotion.APPLE_EASE_OUT
+    private val springInterpolator = IosMotion.APPLE_BOUNCY
+    private val softSpringInterpolator = IosMotion.APPLE_FLUID
+    private val snappyInterpolator = IosMotion.APPLE_SNAPPY
+    private val sheetInterpolator = IosMotion.APPLE_SHEET
     private val tmpAnchorLoc = IntArray(2)
     private val tmpCanvasLoc = IntArray(2)
     private val tmpInsetsLoc = IntArray(2)
@@ -585,6 +588,7 @@ class FrostKeyboardService : InputMethodService() {
         ensureEmojiFontLoaded()
         applySizingAndAppearance(force = false)
         checkClipboardAndOtpPills(animateBar = false)
+        animateKeyboardOpen()
         mainHandler.postDelayed({ if (::rootView.isInitialized) checkClipboardAndOtpPills(animateBar = true) }, 140L)
     }
 
@@ -708,7 +712,8 @@ class FrostKeyboardService : InputMethodService() {
             keyPopupAnim = if (FrostPrefs.isKeyPopupAnimEnabled(this)) FrostPrefs.getKeyPopupAnim(this) else "instant",
             sugAnim = if (FrostPrefs.isSugAnimEnabled(this)) FrostPrefs.getSuggestionsAnim(this) else "off",
             drawerAnim = if (FrostPrefs.isDrawerAnimEnabled(this)) FrostPrefs.getDrawersAnim(this) else "off",
-            pillAnim = if (FrostPrefs.isPillAnimEnabled(this)) FrostPrefs.getPillsAnim(this) else "off"
+            pillAnim = if (FrostPrefs.isPillAnimEnabled(this)) FrostPrefs.getPillsAnim(this) else "off",
+            modeTransAnim = FrostPrefs.isModeTransAnimEnabled(this)
         )
         cachedUiRegularTf = FrostFontHelper.getRegular(this)
         cachedUiMediumTf = FrostFontHelper.getMedium(this)
@@ -723,8 +728,48 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
-    // --- Multi-Style GPU Animation Helpers (Zero-Lag, Zero-Allocation) ---
+    // --- Apple iOS 27 Fluid Motion Engine (Zero-Lag, Zero-Allocation) ---
     private fun animDur(baseMs: Long): Long = (baseMs * hot.animSpeedFactor).toLong().coerceIn(16L, 420L)
+
+    private fun animateKeyboardOpen() {
+        if (!hot.animMaster || !hot.modeTransAnim || !::keyboardDeckFrame.isInitialized) return
+        val d = resources.displayMetrics.density
+        keyboardDeckFrame.animate().cancel()
+        keyboardDeckFrame.translationY = 12f * d
+        keyboardDeckFrame.scaleX = 0.99f
+        keyboardDeckFrame.scaleY = 0.99f
+        keyboardDeckFrame.alpha = 0.86f
+        keyboardDeckFrame.animate()
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(animDur(175L))
+            .setInterpolator(sheetInterpolator)
+            .start()
+    }
+
+    private fun animateModeSwitchWave() {
+        if (!hot.animMaster || !hot.modeTransAnim) return
+        val d = resources.displayMetrics.density
+        val rows = listOf(row1, row2, row3)
+        rows.forEachIndexed { idx, row ->
+            row.animate().cancel()
+            row.alpha = 0.62f
+            row.scaleX = 0.965f
+            row.scaleY = 0.965f
+            row.translationY = 4f * d
+            row.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setStartDelay((idx * 14L))
+                .setDuration(animDur(140L))
+                .setInterpolator(snappyInterpolator)
+                .start()
+        }
+    }
 
     private fun animateKeyDown(v: View) {
         if (!hot.animMaster) return
@@ -764,7 +809,7 @@ class FrostKeyboardService : InputMethodService() {
                 v.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f).setDuration(animDur(115L)).setInterpolator(softSpringInterpolator).start()
             }
             else -> {
-                v.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f).setDuration(animDur(70L)).setInterpolator(decelInterpolator).start()
+                v.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f).setDuration(animDur(110L)).setInterpolator(snappyInterpolator).start()
             }
         }
     }
@@ -1703,11 +1748,11 @@ class FrostKeyboardService : InputMethodService() {
             }
         }
 
-        val innerBottomPad = (6 * d).toInt() + lastNavBottomInset
+        val innerBottomPad = (4 * d).toInt() + lastNavBottomInset
         rootView.setPadding(
-            (6 * d).toInt(),
+            (5 * d).toInt(),
             currentTopPadPx,
-            (6 * d).toInt(),
+            (5 * d).toInt(),
             innerBottomPad
         )
     }
@@ -1836,23 +1881,19 @@ class FrostKeyboardService : InputMethodService() {
         val divColor = if (isLight) Color.parseColor("#C7CBD4") else Color.parseColor("#33FFFFFF")
         val spaceHintColor = if (isLight) Color.parseColor("#9A9FA8") else Color.parseColor("#9A9AA0")
 
-        val activeLangCount = FrostPrefs.getActiveLanguages(this).size
         val spaceLp = txtSpaceLang.layoutParams as FrameLayout.LayoutParams
+        txtSpaceLang.visibility = View.VISIBLE
         if (isCupertino) {
-            txtSpaceLang.visibility = View.VISIBLE
             txtSpaceLang.text = FrostPrefs.getCurrentLanguageFullName(this)
             txtSpaceLang.textSize = 13.5f
             spaceLp.gravity = Gravity.CENTER
             txtSpaceLang.setPadding(0, 0, 0, 0)
-        } else if (activeLangCount > 1) {
-            txtSpaceLang.visibility = View.VISIBLE
+        } else {
+            // Classic Project X / v4 "EN" indicator in bottom-right of Spacebar
             txtSpaceLang.text = FrostPrefs.getCurrentLanguage(this)
             txtSpaceLang.textSize = 9.5f
             spaceLp.gravity = Gravity.BOTTOM or Gravity.END
             txtSpaceLang.setPadding(0, 0, (8 * d).toInt(), (3 * d).toInt())
-        } else {
-            // Spotless Spacebar matching Pic 2 when using single language
-            txtSpaceLang.visibility = View.GONE
         }
         txtSpaceLang.layoutParams = spaceLp
         txtSpaceLang.typeface = cachedUiRegularTf
@@ -2245,7 +2286,7 @@ class FrostKeyboardService : InputMethodService() {
                 val baseKey = if (spec != null) {
                     if (isAction) spec.modifierKey else spec.letterKey
                 } else {
-                    Color.parseColor("#444444")
+                    Color.parseColor("#464648")
                 }
                 val isLightKey = FrostThemeCatalog.isColorLight(baseKey)
                 val shadowColor = if (isLightKey) FrostThemeCatalog.darken(baseKey, 0.72f) else FrostThemeCatalog.darken(baseKey, 0.30f)
@@ -2281,7 +2322,7 @@ class FrostKeyboardService : InputMethodService() {
             "Frost" -> Color.parseColor("#426C99")
             "Oled" -> Color.parseColor("#3A3A42")
             else -> {
-                val baseKey = activeThemeSpec?.let { if (isAction) it.modifierKey else it.letterKey } ?: Color.parseColor("#444444")
+                val baseKey = activeThemeSpec?.let { if (isAction) it.modifierKey else it.letterKey } ?: Color.parseColor("#464648")
                 if (FrostThemeCatalog.isColorLight(baseKey)) FrostThemeCatalog.darken(baseKey, 0.84f)
                 else FrostThemeCatalog.lighten(baseKey, 0.16f)
             }
@@ -2458,11 +2499,11 @@ class FrostKeyboardService : InputMethodService() {
                 rootView.background = buildSolidDeckDrawable(
                     topCornerPx = topCornerPx,
                     bottomCornerPx = bottomCornerPx,
-                    topColor = spec?.deckTop ?: Color.parseColor("#202020"),
-                    bottomColor = spec?.deckBottom ?: Color.parseColor("#222222"),
-                    rimColor = spec?.deckRim ?: Color.parseColor("#3D3D42")
+                    topColor = spec?.deckTop ?: Color.parseColor("#212123"),
+                    bottomColor = spec?.deckBottom ?: Color.parseColor("#272729"),
+                    rimColor = spec?.deckRim ?: Color.parseColor("#3C3C40")
                 )
-                FrostPrefs.setLastBlurStatus(this, spec?.name ?: "iOS Dark Minimal")
+                FrostPrefs.setLastBlurStatus(this, spec?.name ?: "Project X Matte")
             }
         }
     }
@@ -2689,11 +2730,13 @@ class FrostKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
+                    animateKeyDown(v)
                     performFeedback(v, KeySoundType.MODIFIER)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     when (mode) {
                         KeyboardMode.ALPHA -> {
                             val now = System.currentTimeMillis()
@@ -2707,22 +2750,28 @@ class FrostKeyboardService : InputMethodService() {
                             }
                             lastShiftTapTime = now
                             refreshKeyLabels()
+                            if (hot.animMaster && hot.modeTransAnim) {
+                                IosMotion.popSpring(imgShift, startScale = 0.72f, durationMs = animDur(180L))
+                            }
                         }
                         KeyboardMode.SYMBOLS_1 -> {
                             mode = KeyboardMode.SYMBOLS_2
                             buildKeyRows()
                             applySizingAndAppearance(force = false)
+                            animateModeSwitchWave()
                         }
                         KeyboardMode.SYMBOLS_2 -> {
                             mode = KeyboardMode.SYMBOLS_1
                             buildKeyRows()
                             applySizingAndAppearance(force = false)
+                            animateModeSwitchWave()
                         }
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     true
                 }
                 else -> false
@@ -2736,19 +2785,23 @@ class FrostKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
+                    animateKeyDown(v)
                     performFeedback(v, KeySoundType.MODIFIER)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     mode = if (mode == KeyboardMode.ALPHA) KeyboardMode.SYMBOLS_1 else KeyboardMode.ALPHA
                     btnSymbols.text = if (mode == KeyboardMode.ALPHA) "123" else "ABC"
                     buildKeyRows()
                     applySizingAndAppearance(force = false)
+                    animateModeSwitchWave()
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     true
                 }
                 else -> false
@@ -2873,6 +2926,9 @@ class FrostKeyboardService : InputMethodService() {
                         val dx = event.x - lastTrackX
                         if (abs(dx) >= swipeStepPx) {
                             mainHandler.removeCallbacks(longPressLangRunnable)
+                            if (!didSwipeCursor && hot.animMaster) {
+                                v.animate().scaleX(0.98f).scaleY(0.94f).alpha(0.86f).setDuration(animDur(80L)).setInterpolator(decelInterpolator).start()
+                            }
                             didSwipeCursor = true
                             val steps = (dx / swipeStepPx).toInt()
                             val keyCode = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
@@ -2914,16 +2970,19 @@ class FrostKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
+                    animateKeyDown(v)
                     performFeedback(v, KeySoundType.MODIFIER)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     executeDynamicReturnAction()
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     true
                 }
                 else -> false
@@ -2935,16 +2994,19 @@ class FrostKeyboardService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     flushActiveKeyForRollover()
                     v.isPressed = true
+                    animateKeyDown(v)
                     performFeedback(v, KeySoundType.MODIFIER)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     toggleEmojiDrawer(!isEmojiOpen)
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
+                    animateKeyUp(v)
                     true
                 }
                 else -> false
@@ -2953,6 +3015,7 @@ class FrostKeyboardService : InputMethodService() {
 
         btnEmoji.setOnClickListener {
             flushActiveKeyForRollover()
+            if (hot.animMaster) IosMotion.popSpring(it, startScale = 0.80f, durationMs = animDur(180L))
             performFeedback(it, KeySoundType.MODIFIER)
             if (hot.emojiKeyOnRow4) {
                 // Bottom-left Globe button (like Pic 2): cycle languages if 2+ active, otherwise open keyboard picker!
@@ -2982,6 +3045,7 @@ class FrostKeyboardService : InputMethodService() {
 
         btnMic.setOnClickListener {
             flushActiveKeyForRollover()
+            if (hot.animMaster) IosMotion.popSpring(it, startScale = 0.80f, durationMs = animDur(180L))
             performFeedback(it, KeySoundType.MODIFIER)
             triggerVoiceInput()
         }
@@ -3341,12 +3405,14 @@ class FrostKeyboardService : InputMethodService() {
                         MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                             flushActiveKeyForRollover(dismissPopup = false)
                             v.isPressed = true
+                            animateKeyDown(v)
                             performFeedback(v, KeySoundType.LETTER)
                             showKeyPopup(v, num)
                             true
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                             v.isPressed = false
+                            animateKeyUp(v)
                             hideKeyPopupDelayed()
                             commitCharacter(num)
                             true
@@ -3844,6 +3910,15 @@ class FrostKeyboardService : InputMethodService() {
             val isSel = activeEmojiFilterList == null && i == selectedEmojiTab
             child.setBackgroundResource(if (isSel) activeTabBg else 0)
             child.setTextColor(if (isSel) activeTabColor else inactiveTabColor)
+            if (isSel && hot.animMaster && hot.drawerAnim != "off") {
+                IosMotion.popSpring(child, startScale = 0.84f, durationMs = animDur(190L))
+            }
+        }
+        if (hot.animMaster && hot.drawerAnim != "off") {
+            emojiGrid.animate().cancel()
+            emojiGrid.alpha = 0.55f
+            emojiGrid.translationY = 5f * resources.displayMetrics.density
+            emojiGrid.animate().alpha(1f).translationY(0f).setDuration(animDur(120L)).setInterpolator(snappyInterpolator).start()
         }
 
         val emojis = when {
@@ -3882,11 +3957,11 @@ class FrostKeyboardService : InputMethodService() {
                         MotionEvent.ACTION_DOWN -> {
                             performFeedback(v, KeySoundType.LETTER)
                             showKeyPopup(v, emoji, isEmoji = true)
-                            v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(animDur(55L)).start()
+                            v.animate().scaleX(1.22f).scaleY(1.22f).setDuration(animDur(65L)).setInterpolator(snappyInterpolator).start()
                             true
                         }
                         MotionEvent.ACTION_UP -> {
-                            v.animate().scaleX(1f).scaleY(1f).setDuration(animDur(75L)).start()
+                            v.animate().scaleX(1f).scaleY(1f).setDuration(animDur(140L)).setInterpolator(springInterpolator).start()
                             hideKeyPopupDelayed()
                             currentInputConnection?.commitText(emoji, 1)
                             cachedRecentEmojis.remove(emoji)

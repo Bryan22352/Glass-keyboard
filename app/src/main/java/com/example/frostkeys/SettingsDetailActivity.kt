@@ -21,6 +21,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Switch
@@ -53,11 +54,13 @@ class SettingsDetailActivity : AppCompatActivity() {
     private lateinit var tvDetailTitle: TextView
     private var currentPage = PAGE_LANGUAGES
     private var previewPool: SoundPool? = null
-    private lateinit var detailAppRoot: LinearLayout
+    private lateinit var detailAppRoot: FrameLayout
+    private lateinit var detailAuroraGlow: View
     private lateinit var activeAppTheme: AppThemeSpec
+    private var hasAnimatedEntrance = false
 
     private var draftThemeId: String? = null
-    private var draftThemeName: String = "My Frost Theme"
+    private var draftThemeName: String = "My Project X Theme"
     private var draftDeckColor: Int = Color.parseColor("#202020")
     private var draftLetterColor: Int = Color.parseColor("#444444")
     private var draftModColor: Int = Color.parseColor("#444444")
@@ -200,12 +203,20 @@ class SettingsDetailActivity : AppCompatActivity() {
         setContentView(R.layout.activity_settings_detail)
 
         detailAppRoot = findViewById(R.id.detailAppRoot)
+        detailAuroraGlow = findViewById(R.id.detailAuroraGlow)
         detailContent = findViewById(R.id.detailContent)
         tvDetailTitle = findViewById(R.id.tvDetailTitle)
-        findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
+        val backBtn = findViewById<ImageButton>(R.id.btnBack)
+        IosMotion.attachApplePress(backBtn, pressScale = 0.88f)
+        backBtn.setOnClickListener { finish() }
 
         currentPage = intent.getStringExtra(EXTRA_PAGE) ?: PAGE_LANGUAGES
         renderCurrentPage()
+    }
+
+    override fun finish() {
+        super.finish()
+        IosMotion.applyPopTransition(this)
     }
 
     override fun onDestroy() {
@@ -232,6 +243,12 @@ class SettingsDetailActivity : AppCompatActivity() {
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(t.bgTop, t.bgMid, t.bgBottom)
         )
+        detailAuroraGlow.background = GradientDrawable().apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            setGradientCenter(0.5f, 0.05f)
+            gradientRadius = dp(240).toFloat()
+            colors = intArrayOf(t.glowPrimary, Color.TRANSPARENT)
+        }
         tvDetailTitle.setTextColor(t.primaryText)
         val backBtn = findViewById<ImageButton>(R.id.btnBack)
         backBtn.background = GradientDrawable().apply {
@@ -261,6 +278,10 @@ class SettingsDetailActivity : AppCompatActivity() {
             PAGE_BACKUP -> buildBackupPage()
         }
         FrostFontHelper.applyToHierarchy(window.decorView, this)
+        if (!hasAnimatedEntrance) {
+            hasAnimatedEntrance = true
+            IosMotion.cascadeEntrance(detailContent, slideDirX = 0f)
+        }
     }
 
     // --- 1. LANGUAGES ---
@@ -622,6 +643,7 @@ class SettingsDetailActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     marginEnd = dp(6)
                 }
+                IosMotion.attachApplePress(this, pressScale = 0.92f)
                 setOnClickListener {
                     activeMakerSlot = idx
                     renderCurrentPage()
@@ -679,6 +701,7 @@ class SettingsDetailActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply {
                     marginEnd = dp(8)
                 }
+                IosMotion.attachApplePress(this, pressScale = 0.85f)
                 setOnClickListener {
                     setSlotColor(activeMakerSlot, swCol)
                     renderCurrentPage()
@@ -1019,6 +1042,10 @@ class SettingsDetailActivity : AppCompatActivity() {
             addSliderRow(masterCard, "Animation Speed (100% = Default)", FrostPrefs.getAnimSpeedPct(this), 50, 180, "%") {
                 FrostPrefs.setAnimSpeedPct(this, it)
             }
+            addDivider(masterCard)
+            addSwitchRow(masterCard, "Keyboard Open & Mode Switch Fluid Wave", FrostPrefs.isModeTransAnimEnabled(this)) {
+                FrostPrefs.setModeTransAnimEnabled(this, it)
+            }
         }
 
         // Quick Disable Card right next to the animation controls!
@@ -1305,7 +1332,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         val history = FrostPrefs.getClipHistory(this)
         addSectionLabel("RECENT COPIED ITEMS (${history.size})")
         if (history.isEmpty()) {
-            addHintText("Copied text will appear here automatically once you copy something while Frost Keys is active.")
+            addHintText("Copied text will appear here automatically once you copy something while Project X is active.")
         } else {
             val hCard = addGroupCard()
             history.forEachIndexed { idx, item ->
@@ -1316,7 +1343,7 @@ class SettingsDetailActivity : AppCompatActivity() {
                     subtitle = "Tap to copy back to clipboard",
                     onTap = {
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("FrostKeys", item))
+                        cm.setPrimaryClip(ClipData.newPlainText("ProjectX", item))
                         FrostPrefs.setDismissedClip(this, "")
                         Toast.makeText(this, "Copied to clipboard pill", Toast.LENGTH_SHORT).show()
                     },
@@ -1432,13 +1459,13 @@ class SettingsDetailActivity : AppCompatActivity() {
     private fun buildBackupPage() {
         tvDetailTitle.text = "Backup & Restore"
         addSectionLabel("LOCAL JSON BACKUP")
-        addHintText("Export all your Frost Keys sizes, theme, snippets, clipboard history, and learned dictionary into a single portable .json file.")
+        addHintText("Export all your Project X sizes, theme, snippets, clipboard history, and learned dictionary into a single portable .json file.")
 
         addActionButton("Export Settings Backup (.json)", isFrost = true) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "application/json"
-                putExtra(Intent.EXTRA_TITLE, "FrostKeys-Backup.json")
+                putExtra(Intent.EXTRA_TITLE, "ProjectX-Backup.json")
             }
             exportBackupLauncher.launch(intent)
         }
@@ -1483,6 +1510,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             setPadding(0, dp(8), 0, dp(8))
             isClickable = true
             isFocusable = true
+            IosMotion.attachApplePress(this, pressScale = 0.985f, pressAlpha = 0.90f)
             setOnClickListener { onClick() }
         }
         val dotsWrap = LinearLayout(this).apply {
@@ -1678,7 +1706,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             showText = false
             setTrackResource(R.drawable.ios_switch_track)
             setThumbResource(R.drawable.ios_switch_thumb)
-            setOnCheckedChangeListener { _, checked -> onChange(checked) }
+            setOnCheckedChangeListener { v, checked -> IosMotion.bounceSwitch(v); onChange(checked) }
         }
         row.setOnClickListener { sw.toggle() }
         row.addView(tv)
@@ -1693,6 +1721,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             minimumHeight = dp(52)
             isClickable = true
             isFocusable = true
+            IosMotion.attachApplePress(this, pressScale = 0.985f, pressAlpha = 0.90f)
             setOnClickListener { onClick() }
         }
         val tv = TextView(this).apply {
@@ -1847,6 +1876,7 @@ class SettingsDetailActivity : AppCompatActivity() {
                 topMargin = dp(8)
                 bottomMargin = dp(4)
             }
+            IosMotion.attachApplePress(this, pressScale = 0.965f)
             setOnClickListener { onClick() }
         }
         detailContent.addView(btn)

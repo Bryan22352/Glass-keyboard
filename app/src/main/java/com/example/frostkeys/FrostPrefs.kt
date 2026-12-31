@@ -52,6 +52,7 @@ object FrostPrefs {
     private const val KEY_ANIM_SUG_ENABLED = "anim_sug_enabled"
     private const val KEY_ANIM_DRW_ENABLED = "anim_drawer_enabled"
     private const val KEY_ANIM_PILL_ENABLED = "anim_pill_enabled"
+    private const val KEY_ANIM_MODE_TRANS = "anim_mode_trans_enabled"
     private const val KEY_SUG_BAR_ENABLED = "sug_bar_visible_enabled"
     private const val KEY_BOTTOM_BAR_ENABLED = "bottom_utility_bar_enabled"
 
@@ -188,10 +189,10 @@ object FrostPrefs {
                 setShowNumberRow(context, false)
                 setShowCommaPeriod(context, false)
                 setShowSubHintsEnabled(context, false)
-                setKeyHeightDp(context, 41)
-                setKeyRadiusDp(context, 10)
-                setKeyGapHDp(context, 3.0f)
-                setRowGapVDp(context, 11)
+                setKeyHeightDp(context, 42)
+                setKeyRadiusDp(context, 7)
+                setKeyGapHDp(context, 2.5f)
+                setRowGapVDp(context, 9)
                 setKeyFontSp(context, 21)
             }
             "Cupertino" -> {
@@ -244,41 +245,41 @@ object FrostPrefs {
     fun isAccessoryToolbarEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ACCESSORY_TOOLBAR, false)
     fun setAccessoryToolbarEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_ACCESSORY_TOOLBAR, v).apply()
 
-    fun isEmojiKeyOnRow4Enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_EMOJI_ON_ROW4, true)
+    fun isEmojiKeyOnRow4Enabled(context: Context): Boolean = prefs(context).getBoolean(KEY_EMOJI_ON_ROW4, false)
     fun setEmojiKeyOnRow4Enabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_EMOJI_ON_ROW4, v).apply()
 
     // --- Layout Editor (Resize Everything) ---
-    fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 41).coerceIn(32, 58)
+    fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 42).coerceIn(32, 58)
     fun setKeyHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_HEIGHT_DP, dp.coerceIn(32, 58)).apply()
 
-    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 10).coerceIn(2, 16)
+    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 16)
     fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 16)).apply()
 
-    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 6).coerceIn(2, 12) / 2f
+    fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 5).coerceIn(2, 12) / 2f
     fun setKeyGapHDp(context: Context, dp: Float) = prefs(context).edit().putInt(KEY_GAP_H_HALF_DP, (dp * 2f).toInt().coerceIn(2, 12)).apply()
 
-    fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 11).coerceIn(4, 16)
+    fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 9).coerceIn(4, 16)
     fun setRowGapVDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_ROW_GAP_V_DP, dp.coerceIn(4, 16)).apply()
 
     fun getKeyFontSp(context: Context): Int = prefs(context).getInt(KEY_FONT_SP, 21).coerceIn(15, 27)
     fun setKeyFontSp(context: Context, sp: Int) = prefs(context).edit().putInt(KEY_FONT_SP, sp.coerceIn(15, 27)).apply()
 
-    fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 44).coerceIn(28, 54)
+    fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 38).coerceIn(28, 54)
     fun setSugHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_SUG_HEIGHT_DP, dp.coerceIn(28, 54)).apply()
 
-    fun getBottomHeightDp(context: Context): Int = prefs(context).getInt(KEY_BOTTOM_HEIGHT_DP, 44).coerceIn(24, 58)
+    fun getBottomHeightDp(context: Context): Int = prefs(context).getInt(KEY_BOTTOM_HEIGHT_DP, 36).coerceIn(24, 58)
     fun setBottomHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_BOTTOM_HEIGHT_DP, dp.coerceIn(24, 58)).apply()
 
     fun isKbRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_ROUNDED_ENABLED, true)
     fun setKbRoundedEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KB_ROUNDED_ENABLED, v).apply()
 
-    fun getKbCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_CORNER_RADIUS_DP, 28).coerceIn(0, 36)
+    fun getKbCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_CORNER_RADIUS_DP, 20).coerceIn(0, 36)
     fun setKbCornerRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_KB_CORNER_RADIUS_DP, dp.coerceIn(0, 36)).apply()
 
     fun getEffectiveKbCornerRadiusDp(context: Context): Int =
         if (isKbRoundedEnabled(context)) getKbCornerRadiusDp(context) else 0
 
-    fun isKbBottomRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, true)
+    fun isKbBottomRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, false)
     fun setKbBottomRoundedEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, v).apply()
 
     fun getKbBottomCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 28).coerceIn(0, 36)
@@ -327,6 +328,9 @@ object FrostPrefs {
     fun isPillAnimEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ANIM_PILL_ENABLED, true)
     fun setPillAnimEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_ANIM_PILL_ENABLED, v).apply()
 
+    fun isModeTransAnimEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ANIM_MODE_TRANS, true)
+    fun setModeTransAnimEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_ANIM_MODE_TRANS, v).apply()
+
     fun isSugBarVisibleEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SUG_BAR_ENABLED, true)
     fun setSugBarVisibleEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_SUG_BAR_ENABLED, v).apply()
 
@@ -346,17 +350,17 @@ object FrostPrefs {
 
     fun resetSizesToDefault(context: Context) {
         prefs(context).edit()
-            .putInt(KEY_HEIGHT_DP, 41)
-            .putInt(KEY_RADIUS_DP, 10)
-            .putInt(KEY_GAP_H_HALF_DP, 6)
-            .putInt(KEY_ROW_GAP_V_DP, 11)
+            .putInt(KEY_HEIGHT_DP, 42)
+            .putInt(KEY_RADIUS_DP, 7)
+            .putInt(KEY_GAP_H_HALF_DP, 5)
+            .putInt(KEY_ROW_GAP_V_DP, 9)
             .putInt(KEY_FONT_SP, 21)
-            .putInt(KEY_SUG_HEIGHT_DP, 44)
-            .putInt(KEY_BOTTOM_HEIGHT_DP, 44)
+            .putInt(KEY_SUG_HEIGHT_DP, 38)
+            .putInt(KEY_BOTTOM_HEIGHT_DP, 36)
             .putBoolean(KEY_KB_ROUNDED_ENABLED, true)
-            .putInt(KEY_KB_CORNER_RADIUS_DP, 28)
-            .putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, true)
-            .putInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 28)
+            .putInt(KEY_KB_CORNER_RADIUS_DP, 20)
+            .putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, false)
+            .putInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 22)
             .putInt(KEY_FONT_WEIGHT, 400)
             .apply()
     }
@@ -445,12 +449,12 @@ object FrostPrefs {
             "Auto" -> "Auto (System)"
             "BlurGlass" -> "iOS 27 Glass Dark"
             "BlurGlassLight" -> "iOS 27 Glass Light"
-            else -> FrostThemeCatalog.resolveKeyboardThemeSpec(context, mode)?.name ?: "iOS Dark Minimal"
+            else -> FrostThemeCatalog.resolveKeyboardThemeSpec(context, mode)?.name ?: "Project X Matte"
         }
     }
 
     // --- Blue Enter Button, App UI Themes & Custom Theme Maker ---
-    fun isBlueEnterAlwaysEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_BLUE_ENTER_ALWAYS, true)
+    fun isBlueEnterAlwaysEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_BLUE_ENTER_ALWAYS, false)
     fun setBlueEnterAlwaysEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_BLUE_ENTER_ALWAYS, v).apply()
 
     fun getAppThemeId(context: Context): String = prefs(context).getString(KEY_APP_THEME_ID, "arctic") ?: "arctic"
@@ -737,8 +741,8 @@ object FrostPrefs {
                 if (entry.has("t")) data.put(k, entry)
             }
         }
-        root.put("app", "FrostKeys")
-        root.put("version", 23)
+        root.put("app", "ProjectX")
+        root.put("version", 25)
         root.put("data", data)
         return root.toString(2)
     }

@@ -51,16 +51,16 @@ object FrostThemeCatalog {
     val presetThemes: List<KeyboardThemeSpec> = listOf(
         KeyboardThemeSpec(
             id = "Solid",
-            name = "iOS Dark Minimal",
-            subtitle = "Default · Clean #202020 matte & #0090FD blue Enter",
-            deckTop = Color.parseColor("#202020"),
-            deckBottom = Color.parseColor("#222222"),
-            deckRim = Color.parseColor("#3D3D42"),
-            letterKey = Color.parseColor("#444444"),
-            modifierKey = Color.parseColor("#444444"),
+            name = "Project X Matte",
+            subtitle = "Default · Classic matte dark iOS charcoal (#212123 / #464648)",
+            deckTop = Color.parseColor("#212123"),
+            deckBottom = Color.parseColor("#272729"),
+            deckRim = Color.parseColor("#3C3C40"),
+            letterKey = Color.parseColor("#464648"),
+            modifierKey = Color.parseColor("#454547"),
             accentKey = Color.parseColor("#0090FD"),
             textColor = Color.WHITE,
-            sugTextColor = Color.parseColor("#C2C4CA"),
+            sugTextColor = Color.parseColor("#B4B4BC"),
             isLight = false
         ),
         KeyboardThemeSpec(
