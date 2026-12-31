@@ -222,8 +222,8 @@ object FrostThemeCatalog {
     val appThemes: List<AppThemeSpec> = listOf(
         AppThemeSpec(
             id = "arctic",
-            name = "Arctic Glass",
-            subtitle = "Default · Deep sapphire midnight glass",
+            name = "Arctic Dark",
+            subtitle = "Deep sapphire midnight slate",
             bgTop = Color.parseColor("#0A1324"),
             bgMid = Color.parseColor("#070B14"),
             bgBottom = Color.parseColor("#04060B"),
@@ -246,7 +246,7 @@ object FrostThemeCatalog {
         AppThemeSpec(
             id = "obsidian",
             name = "Pure Obsidian",
-            subtitle = "Minimal pitch-black iOS dark mode",
+            subtitle = "Default · Minimal dark charcoal & black",
             bgTop = Color.parseColor("#000000"),
             bgMid = Color.parseColor("#000000"),
             bgBottom = Color.parseColor("#000000"),

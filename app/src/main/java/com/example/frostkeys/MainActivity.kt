@@ -409,12 +409,12 @@ class MainActivity : AppCompatActivity() {
             setStroke(dp(1), t.cardStroke)
         }
 
-        // Floating iOS 27 Liquid Glass Tab Dock (Double-rim specular sheen!)
+        // Floating Dark Frosted Tab Dock (clean subtle matte border, zero glossy liquid-glass cyan!)
         val dockOuterRim = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                if (t.isLight) Color.argb(245, 255, 255, 255) else Color.argb(122, 200, 232, 255),
-                if (t.isLight) Color.argb(150, 196, 208, 224) else Color.argb(42, 255, 255, 255)
+                if (t.isLight) Color.argb(235, 220, 225, 234) else Color.argb(56, 255, 255, 255),
+                if (t.isLight) Color.argb(165, 206, 212, 222) else Color.argb(22, 255, 255, 255)
             )
         ).apply {
             shape = GradientDrawable.RECTANGLE
@@ -423,9 +423,9 @@ class MainActivity : AppCompatActivity() {
         val dockBody = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             if (t.isLight) {
-                intArrayOf(Color.argb(240, 253, 254, 255), Color.argb(244, 237, 241, 249))
+                intArrayOf(Color.argb(246, 252, 253, 255), Color.argb(248, 240, 243, 249))
             } else {
-                intArrayOf(Color.argb(228, 28, 37, 54), Color.argb(240, 14, 19, 29))
+                intArrayOf(Color.argb(242, 30, 31, 36), Color.argb(246, 22, 23, 27))
             }
         ).apply {
             shape = GradientDrawable.RECTANGLE
@@ -455,7 +455,7 @@ class MainActivity : AppCompatActivity() {
             setStroke(
                 dp(1),
                 if (t.isLight) Color.argb(105, Color.red(t.accentColor), Color.green(t.accentColor), Color.blue(t.accentColor))
-                else Color.argb(135, 220, 242, 255)
+                else Color.argb(85, Color.red(t.accentColor), Color.green(t.accentColor), Color.blue(t.accentColor))
             )
         }
     }
@@ -463,7 +463,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshHomeDashboard() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         val isEnabled = imm.enabledInputMethodList.any { it.packageName == packageName }
-        tvSetupStatus.text = if (isEnabled) "Active & Ready · iOS 27 Fluid Motion" else "Not enabled yet · Tap step 1 below"
+        tvSetupStatus.text = if (isEnabled) "Active & Ready · iOS 27 Universal Blur" else "Not enabled yet · Tap step 1 below"
         tvSetupStatus.setTextColor(if (isEnabled) Color.parseColor("#34C759") else appTheme.secondaryText)
 
         tvHeroThemeChip.text = FrostPrefs.getThemeDisplayLabel(this)
@@ -489,9 +489,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun rebuildStyleTab() {
         tabPageStyle.removeAllViews()
-        addTabHeader(tabPageStyle, "Style & Glass", "Themes, Theme Maker, blur glass, corners & motion")
+        addTabHeader(tabPageStyle, "Style & Blur", "Dark blur, themes, Theme Maker, corners & motion")
 
-        addSectionLabel(tabPageStyle, "APP LIQUID GLASS THEME")
+        addSectionLabel(tabPageStyle, "APP THEME")
         val appPillScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -558,7 +558,7 @@ class MainActivity : AppCompatActivity() {
 
         addSectionLabel(tabPageStyle, "INSTANT STYLE TOGGLES")
         val quickCard = addCard(tabPageStyle, padded = true)
-        addQuickSwitchRow(quickCard, "iOS 27 Liquid Glass Blur", FrostPrefs.getThemeMode(this) == "BlurGlass") { on ->
+        addQuickSwitchRow(quickCard, "iOS 27 Universal Blur (All Phones)", FrostPrefs.getThemeMode(this) == "BlurGlass") { on ->
             FrostPrefs.setThemeMode(this, if (on) "BlurGlass" else "Solid")
             refreshAllUi()
         }
@@ -573,7 +573,7 @@ class MainActivity : AppCompatActivity() {
             renderMiniKeyboardPreview()
         }
         addDivider(quickCard)
-        addQuickSwitchRow(quickCard, "Liquid Glass Specular Sheen", FrostPrefs.isIos27GlassSheenEnabled(this)) {
+        addQuickSwitchRow(quickCard, "Subtle Deck Edge Border", FrostPrefs.isIos27GlassSheenEnabled(this)) {
             FrostPrefs.setIos27GlassSheenEnabled(this, it)
         }
         addDivider(quickCard)
@@ -663,7 +663,7 @@ class MainActivity : AppCompatActivity() {
             toolCard,
             R.drawable.ic_set_clipboard, "#38A8FF", "#0070EB",
             "Clipboard",
-            if (FrostPrefs.isClipPillEnabled(this)) "Pill On" else "Off",
+            if (FrostPrefs.isClipPillEnabled(this)) "Center On" else "Off",
             SettingsDetailActivity.PAGE_CLIPBOARD
         )
         addDivider(toolCard, insetStart = true)
@@ -701,7 +701,7 @@ class MainActivity : AppCompatActivity() {
 
         addSectionLabel(tabPageTools, "QUICK TOOL TOGGLES")
         val qCard = addCard(tabPageTools, padded = true)
-        addQuickSwitchRow(qCard, "Clipboard Suggestion Pill", FrostPrefs.isClipPillEnabled(this)) {
+        addQuickSwitchRow(qCard, "Inline Center Clipboard (No Pill)", FrostPrefs.isClipPillEnabled(this)) {
             FrostPrefs.setClipPillEnabled(this, it)
         }
         addDivider(qCard)
@@ -766,10 +766,10 @@ class MainActivity : AppCompatActivity() {
                 keyFg = Color.parseColor("#181A1F")
             }
             effTheme == "BlurGlass" -> {
-                deckColor = Color.argb(135, 20, 34, 54)
-                deckStroke = Color.argb(90, 180, 224, 255)
-                keyColor = Color.argb(95, 165, 185, 210)
-                modKeyColor = Color.argb(80, 145, 165, 190)
+                deckColor = Color.parseColor("#1F2022")
+                deckStroke = Color.parseColor("#32343C")
+                keyColor = Color.parseColor("#444548")
+                modKeyColor = Color.parseColor("#424346")
                 accentColor = Color.parseColor("#0090FD")
                 keyFg = Color.WHITE
             }

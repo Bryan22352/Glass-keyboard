@@ -109,8 +109,9 @@ class FrostKeyboardService : InputMethodService() {
         val kbBottomCornerRadiusDp: Int = 0,
         val ios27GlassSheen: Boolean = true,
         val blueEnterAlways: Boolean = false,
-        val darkKeyTint: Boolean = false,
-        val keyTintOpacity: Int = 75,
+        val darkKeyTint: Boolean = true,
+        val keyTintOpacity: Int = 78,
+        val blurEngineMode: String = "auto",
         val keyBorderRim: Boolean = true,
         val wallpaperActive: Boolean = false,
         val keyFontWeight: Int = 400,
@@ -280,6 +281,8 @@ class FrostKeyboardService : InputMethodService() {
     private lateinit var rootView: View
     private var loadedWallpaperSignature = ""
     private var cachedWallpaperBitmap: Bitmap? = null
+    private var cachedInWindowBlurBitmap: Bitmap? = null
+    private var loadedInWindowBlurSig = ""
     private lateinit var floatingAccessoryBar: RelativeLayout
     private lateinit var btnToolbarDone: ImageButton
     private lateinit var btnToolbarNext: ImageButton
@@ -290,8 +293,9 @@ class FrostKeyboardService : InputMethodService() {
     private lateinit var sugDiv1: View
     private lateinit var sugDiv2: View
     private lateinit var sugSlots: List<AnimatedSuggestionSlot>
-    private lateinit var clipboardPill: LinearLayout
-    private lateinit var clipboardPillText: TextView
+    private lateinit var centerClipContainer: LinearLayout
+    private lateinit var centerClipIcon: ImageView
+    private lateinit var centerClipText: TextView
     private lateinit var otpPill: LinearLayout
     private lateinit var otpPillLabel: TextView
     private lateinit var otpPillCode: TextView
@@ -487,8 +491,9 @@ class FrostKeyboardService : InputMethodService() {
         suggestionsRow = rootView.findViewById(R.id.suggestionsRow)
         sugDiv1 = rootView.findViewById(R.id.sugDiv1)
         sugDiv2 = rootView.findViewById(R.id.sugDiv2)
-        clipboardPill = rootView.findViewById(R.id.clipboardPill)
-        clipboardPillText = rootView.findViewById(R.id.clipboardPillText)
+        centerClipContainer = rootView.findViewById(R.id.centerClipContainer)
+        centerClipIcon = rootView.findViewById(R.id.centerClipIcon)
+        centerClipText = rootView.findViewById(R.id.centerClipText)
         otpPill = rootView.findViewById(R.id.otpPill)
         otpPillLabel = rootView.findViewById(R.id.otpPillLabel)
         otpPillCode = rootView.findViewById(R.id.otpPillCode)
@@ -666,6 +671,8 @@ class FrostKeyboardService : InputMethodService() {
         soundPool = null
         cachedWallpaperBitmap?.recycle()
         cachedWallpaperBitmap = null
+        cachedInWindowBlurBitmap?.recycle()
+        cachedInWindowBlurBitmap = null
     }
 
     private fun refreshHotPrefs() {
@@ -702,6 +709,7 @@ class FrostKeyboardService : InputMethodService() {
             darkKeyTint = FrostPrefs.isDarkKeyTintEnabled(this),
             keyTintOpacity = FrostPrefs.getKeyTintOpacity(this),
             keyBorderRim = FrostPrefs.isKeyBorderRimEnabled(this),
+            blurEngineMode = FrostPrefs.getBlurEngineMode(this),
             wallpaperActive = FrostPrefs.isWallpaperEnabled(this) && FrostPrefs.getWallpaperPath(this).let { it.isNotBlank() && File(it).exists() },
             keyFontWeight = FrostPrefs.getKeyFontWeight(this),
             sugBarEnabled = FrostPrefs.isSugBarVisibleEnabled(this),
@@ -869,7 +877,7 @@ class FrostKeyboardService : InputMethodService() {
     // --- Smooth Auto-Collapsing Suggestion Bar ("going down when theres no words suggested") ---
     private fun shouldSuggestionBarBeVisible(): Boolean {
         if (isEmojiOpen) return false
-        if (otpPill.visibility == View.VISIBLE || clipboardPill.visibility == View.VISIBLE) return true
+        if (otpPill.visibility == View.VISIBLE || !activeClipText.isNullOrEmpty()) return true
         // Stays permanently visible whenever enabled (never auto-hides on empty words)
         return hot.sugBarEnabled
     }
@@ -1485,13 +1493,58 @@ class FrostKeyboardService : InputMethodService() {
         activeOtpCode = code
         otpPillCode.text = code
         animatePillShow(otpPill, animate = animateBar)
-        clipboardPill.visibility = View.GONE
+        hideInlineCenterClipboard()
         suggestionsRow.visibility = View.INVISIBLE
         syncSuggestionBarVisibility(animate = animateBar)
     }
 
+    private fun showInlineCenterClipboard(preview: String, animate: Boolean) {
+        if (!::centerClipContainer.isInitialized) return
+        val wasVisible = centerClipContainer.visibility == View.VISIBLE
+        centerClipText.text = preview
+        // Hide normal center word text views while clipboard sits cleanly in the center slot
+        val centerSlot = sugSlots[1]
+        centerSlot.viewA.visibility = View.INVISIBLE
+        centerSlot.viewB.visibility = View.INVISIBLE
+
+        centerClipContainer.animate().cancel()
+        centerClipContainer.translationX = 0f
+        centerClipContainer.translationY = 0f
+        centerClipContainer.visibility = View.VISIBLE
+        if (animate && !wasVisible && hot.animMaster && hot.pillAnim != "off") {
+            centerClipContainer.alpha = 0f
+            centerClipContainer.scaleX = 0.88f
+            centerClipContainer.scaleY = 0.88f
+            centerClipContainer.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(animDur(175L))
+                .setInterpolator(softSpringInterpolator)
+                .start()
+        } else {
+            centerClipContainer.alpha = 1f
+            centerClipContainer.scaleX = 1f
+            centerClipContainer.scaleY = 1f
+        }
+    }
+
+    private fun hideInlineCenterClipboard() {
+        if (!::centerClipContainer.isInitialized) return
+        centerClipContainer.animate().cancel()
+        centerClipContainer.visibility = View.GONE
+        centerClipContainer.translationX = 0f
+        centerClipContainer.translationY = 0f
+        centerClipContainer.alpha = 1f
+        centerClipContainer.scaleX = 1f
+        centerClipContainer.scaleY = 1f
+        val centerSlot = sugSlots[1]
+        centerSlot.viewA.visibility = View.VISIBLE
+        centerSlot.viewB.visibility = View.VISIBLE
+    }
+
     private fun checkClipboardAndOtpPills(animateBar: Boolean = true) {
-        if (!::clipboardPill.isInitialized) return
+        if (!::centerClipContainer.isInitialized) return
 
         val pendingOtp = FrostPrefs.getActiveOtp(this)
         if (!pendingOtp.isNullOrBlank()) {
@@ -1530,19 +1583,15 @@ class FrostKeyboardService : InputMethodService() {
             }
 
             if (FrostPrefs.isClipPillEnabled(this)) {
-                // Keep FULL copied text in activeClipText for pasting, while cleanly formatting a compact single-line preview!
+                // Keep FULL copied text in activeClipText; display small clipboard icon + text inline in CENTER slot
+                // while LEFT and RIGHT slots continue suggesting words normally!
                 activeClipText = rawClip
-                val singleLinePreview = rawClip.take(160).replace(WHITESPACE_REGEX, " ").trim()
-                val displayPreview = if (singleLinePreview.length > 44) {
-                    singleLinePreview.take(43).trimEnd() + "…"
-                } else {
-                    singleLinePreview
-                }
-                clipboardPillText.text = displayPreview
-                animatePillShow(clipboardPill, animate = animateBar)
+                val singleLinePreview = rawClip.take(120).replace(WHITESPACE_REGEX, " ").trim()
                 otpPill.visibility = View.GONE
-                suggestionsRow.visibility = View.INVISIBLE
+                suggestionsRow.visibility = View.VISIBLE
+                showInlineCenterClipboard(singleLinePreview, animate = animateBar)
                 syncSuggestionBarVisibility(animate = animateBar)
+                updateSuggestions(immediate = false, animateBar = false)
                 return
             }
         }
@@ -1550,7 +1599,7 @@ class FrostKeyboardService : InputMethodService() {
         activeClipText = null
         activeOtpCode = null
         otpPill.visibility = View.GONE
-        clipboardPill.visibility = View.GONE
+        hideInlineCenterClipboard()
         suggestionsRow.visibility = if (isSensitiveOrNoSuggestField()) View.INVISIBLE else View.VISIBLE
         syncSuggestionBarVisibility(animate = animateBar)
     }
@@ -1644,21 +1693,30 @@ class FrostKeyboardService : InputMethodService() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setupClipboardPillGestures() {
+        // Inline center slot (sugSlot2):
+        // - When activeClipText is present: tap pastes full copied text & clears; swipe up/left/right dismisses!
+        // - When no copied text is active: tap selects the normal center word suggestion!
         val density = resources.displayMetrics.density
         val tapSlop = 10f * density
-        val dismissX = 52f * density
-        val dismissUpY = -26f * density
+        val dismissX = 44f * density
+        val dismissUpY = -22f * density
         var downRawX = 0f
         var downRawY = 0f
         var dragging = false
 
-        clipboardPill.setOnTouchListener { v, event ->
+        val centerContainer = sugSlots[1].container
+        centerContainer.setOnTouchListener { v, event ->
+            val clipNow = activeClipText
+            if (clipNow.isNullOrEmpty()) {
+                return@setOnTouchListener false
+            }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
                     downRawY = event.rawY
                     dragging = false
-                    v.animate().cancel()
+                    centerClipContainer.animate().cancel()
+                    centerClipContainer.animate().scaleX(0.94f).scaleY(0.94f).setDuration(animDur(45L)).setInterpolator(decelInterpolator).start()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -1667,13 +1725,13 @@ class FrostKeyboardService : InputMethodService() {
                     if (!dragging && (abs(dx) > tapSlop || abs(dy) > tapSlop)) dragging = true
                     if (dragging) {
                         if (abs(dx) >= abs(dy)) {
-                            v.translationX = dx
-                            v.translationY = 0f
-                            v.alpha = (1f - abs(dx) / (dismissX * 1.8f)).coerceIn(0.15f, 1f)
+                            centerClipContainer.translationX = dx
+                            centerClipContainer.translationY = 0f
+                            centerClipContainer.alpha = (1f - abs(dx) / (dismissX * 1.7f)).coerceIn(0.15f, 1f)
                         } else if (dy < 0f) {
-                            v.translationY = dy
-                            v.translationX = 0f
-                            v.alpha = (1f - abs(dy) / (abs(dismissUpY) * 1.8f)).coerceIn(0.15f, 1f)
+                            centerClipContainer.translationY = dy
+                            centerClipContainer.translationX = 0f
+                            centerClipContainer.alpha = (1f - abs(dy) / (abs(dismissUpY) * 1.7f)).coerceIn(0.15f, 1f)
                         }
                     }
                     true
@@ -1682,35 +1740,31 @@ class FrostKeyboardService : InputMethodService() {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
                     if (!dragging) {
-                        val textToPaste = activeClipText
-                        if (!textToPaste.isNullOrEmpty()) {
-                            performFeedback(v, KeySoundType.MODIFIER)
-                            currentInputConnection?.commitText(textToPaste, 1)
-                            v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(45L).withEndAction {
-                                v.animate().scaleX(1f).scaleY(1f).setDuration(60L).start()
-                            }.start()
-                        }
+                        performFeedback(v, KeySoundType.MODIFIER)
+                        currentInputConnection?.commitText(clipNow, 1)
+                        FrostPrefs.setDismissedClip(this, clipNow)
+                        activeClipText = null
+                        centerClipContainer.animate().alpha(0f).scaleX(0.90f).scaleY(0.90f).setDuration(animDur(95L)).withEndAction {
+                            hideInlineCenterClipboard()
+                            updateSuggestions(immediate = true, animateBar = false)
+                        }.start()
                     } else if (abs(dx) >= dismissX || dy <= dismissUpY) {
                         performFeedback(v, KeySoundType.DELETE)
-                        val targetX = if (abs(dx) >= abs(dy)) (if (dx > 0) 240f * density else -240f * density) else 0f
-                        val targetY = if (abs(dx) < abs(dy)) -60f * density else 0f
-                        FrostPrefs.setDismissedClip(this, activeClipText ?: "")
+                        val targetX = if (abs(dx) >= abs(dy)) (if (dx > 0) 90f * density else -90f * density) else 0f
+                        val targetY = if (abs(dx) < abs(dy)) -32f * density else 0f
+                        FrostPrefs.setDismissedClip(this, clipNow)
                         activeClipText = null
-                        v.animate().translationX(targetX).translationY(targetY).alpha(0f).setDuration(90L).withEndAction {
-                            v.visibility = View.GONE
-                            v.translationX = 0f
-                            v.translationY = 0f
-                            v.alpha = 1f
-                            suggestionsRow.visibility = if (isSensitiveOrNoSuggestField()) View.INVISIBLE else View.VISIBLE
-                            updateSuggestions(immediate = true, animateBar = true)
+                        centerClipContainer.animate().translationX(targetX).translationY(targetY).alpha(0f).setDuration(animDur(95L)).withEndAction {
+                            hideInlineCenterClipboard()
+                            updateSuggestions(immediate = true, animateBar = false)
                         }.start()
                     } else {
-                        v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(85L).start()
+                        centerClipContainer.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).setDuration(animDur(120L)).setInterpolator(softSpringInterpolator).start()
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(80L).start()
+                    centerClipContainer.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).setDuration(animDur(100L)).start()
                     true
                 }
                 else -> false
@@ -1794,6 +1848,7 @@ class FrostKeyboardService : InputMethodService() {
             hot.darkKeyTint,
             hot.keyTintOpacity,
             hot.keyBorderRim,
+            hot.blurEngineMode,
             hot.wallpaperActive,
             FrostPrefs.getWallpaperPath(this),
             FrostPrefs.getWallpaperDim(this),
@@ -1906,9 +1961,9 @@ class FrostKeyboardService : InputMethodService() {
         sugDiv1.setBackgroundColor(divColor)
         sugDiv2.setBackgroundColor(divColor)
 
-        clipboardPill.setBackgroundResource(if (isLight) R.drawable.bg_clipboard_pill_light else R.drawable.bg_clipboard_pill)
-        clipboardPillText.typeface = cachedUiMediumTf
-        clipboardPillText.setTextColor(if (isLight) Color.parseColor("#141518") else Color.WHITE)
+        centerClipText.typeface = cachedUiRegularTf
+        centerClipText.setTextColor(if (isLight && !hot.wallpaperActive) Color.parseColor("#24262C") else Color.parseColor("#D4D6DE"))
+        centerClipIcon.setColorFilter(if (isLight && !hot.wallpaperActive) Color.parseColor("#4A4E58") else Color.parseColor("#AEB2BE"), PorterDuff.Mode.SRC_IN)
 
         otpPill.setBackgroundResource(if (isLight) R.drawable.bg_otp_pill_light else R.drawable.bg_otp_pill)
         otpPillLabel.typeface = cachedUiMediumTf
@@ -1956,22 +2011,22 @@ class FrostKeyboardService : InputMethodService() {
         tvEmojiCategoryTitle.typeface = cachedUiMediumTf
         tvEmojiCategoryTitle.setTextColor(if (isLight) Color.parseColor("#656A74") else Color.parseColor("#9A9DA6"))
 
-        val popupRadius = if (isCupertino || hot.ios27GlassSheen) 15f * d else 11f * d
-        val isGlassPopup = theme == "BlurGlass" || theme == "BlurGlassLight" || hot.wallpaperActive
+        val popupRadius = if (isCupertino) 18f * d else 11f * d
+        val isBlurPopup = theme == "BlurGlass" || theme == "BlurGlassLight" || hot.wallpaperActive
         val popupBg = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             when {
                 isLight && !keysUseDarkSurface -> intArrayOf(Color.parseColor("#FFFFFF"), Color.parseColor("#F1F4FA"))
-                isGlassPopup -> intArrayOf(Color.argb(232, 74, 80, 92), Color.argb(224, 48, 52, 62))
+                isBlurPopup -> intArrayOf(Color.argb(242, 62, 65, 72), Color.argb(240, 48, 50, 56))
                 else -> intArrayOf(Color.parseColor("#58585D"), Color.parseColor("#47474B"))
             }
         ).apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = popupRadius
             setStroke(
-                (0.95f * d).toInt().coerceAtLeast(1),
+                (0.85f * d).toInt().coerceAtLeast(1),
                 if (isLight && !keysUseDarkSurface) Color.parseColor("#CFD5E0")
-                else Color.argb(if (hot.ios27GlassSheen) 92 else 55, 255, 255, 255)
+                else Color.argb(46, 255, 255, 255)
             )
         }
         popupText.background = popupBg
@@ -2108,7 +2163,7 @@ class FrostKeyboardService : InputMethodService() {
         btnSymbols.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
         btnEmojiKey.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
         btnComma.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
-        btnSpace.background = obtainKeyDrawable(radiusPx, isAction = (theme == "BlurGlass" && !hot.darkKeyTint), theme = theme, insetH = 0)
+        btnSpace.background = obtainKeyDrawable(radiusPx, isAction = false, theme = theme, insetH = 0)
         btnPeriod.background = obtainKeyDrawable(radiusPx, isAction = true, theme = theme, insetH = 0)
 
         updateActionKeyVisuals()
@@ -2202,55 +2257,52 @@ class FrostKeyboardService : InputMethodService() {
             "BlurGlass", "Wallpaper" -> {
                 val alphaFactor = hot.keyTintOpacity / 100f
                 if (hot.darkKeyTint) {
-                    // Optional smoked dark-tinted glass keys
-                    val faceTopA = ((if (isAction) 148 else 172) * alphaFactor).toInt().coerceIn(48, 236)
-                    val faceBotA = ((if (isAction) 134 else 158) * alphaFactor).toInt().coerceIn(44, 232)
+                    // Identical to 1000015794_5.jpg: uniform smoked frosted charcoal keys floating over iOS 27 blur!
+                    val faceTopA = ((if (isAction) 182 else 188) * alphaFactor).toInt().coerceIn(64, 236)
+                    val faceBotA = ((if (isAction) 172 else 178) * alphaFactor).toInt().coerceIn(58, 230)
                     val shadow = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = radiusPx + 0.4f * d
-                        setColor(Color.argb(78, 0, 0, 0))
+                        cornerRadius = radiusPx + 0.3f * d
+                        setColor(Color.argb(86, 0, 0, 0))
                     }
                     val face = GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
                         intArrayOf(
-                            Color.argb(faceTopA, if (isAction) 20 else 32, if (isAction) 22 else 34, if (isAction) 28 else 41),
-                            Color.argb(faceBotA, if (isAction) 14 else 23, if (isAction) 16 else 25, if (isAction) 21 else 31)
-                        )
-                    ).apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = radiusPx
-                        if (hot.keyBorderRim) {
-                            setStroke((0.7f * d).toInt().coerceAtLeast(1), Color.argb(40, 255, 255, 255))
-                        }
-                    }
-                    LayerDrawable(arrayOf(shadow, face)).apply {
-                        setLayerInset(0, 0, (1.1f * d).toInt(), 0, 0)
-                        setLayerInset(1, 0, 0, 0, (1.0f * d).toInt())
-                    }
-                } else {
-                    // Exact Pic 2 Liquid Frosted Glass Keys:
-                    // Lighter translucent frosted silver-grey glass floating over the deeper smoked blurred deck,
-                    // allowing the blurred wallpaper glow to shine smoothly through every keycap!
-                    val baseAlpha = if (isAction) 68f else 88f
-                    val faceTopA = (baseAlpha * alphaFactor).toInt().coerceIn(24, 175)
-                    val faceBotA = ((baseAlpha - 10f) * alphaFactor).toInt().coerceIn(20, 165)
-
-                    val shadow = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = radiusPx + 0.35f * d
-                        setColor(Color.argb(54, 0, 0, 0))
-                    }
-                    val face = GradientDrawable(
-                        GradientDrawable.Orientation.TOP_BOTTOM,
-                        intArrayOf(
-                            Color.argb(faceTopA, 166, 172, 182),
-                            Color.argb(faceBotA, 142, 148, 158)
+                            Color.argb(faceTopA, 74, 75, 78),
+                            Color.argb(faceBotA, 63, 64, 67)
                         )
                     ).apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = radiusPx
                         if (hot.keyBorderRim) {
                             setStroke((0.65f * d).toInt().coerceAtLeast(1), Color.argb(38, 255, 255, 255))
+                        }
+                    }
+                    LayerDrawable(arrayOf(shadow, face)).apply {
+                        setLayerInset(0, 0, (1.0f * d).toInt(), 0, 0)
+                        setLayerInset(1, 0, 0, 0, (1.0f * d).toInt())
+                    }
+                } else {
+                    // Optional lighter soft-tinted grey translucent keys
+                    val baseAlpha = if (isAction) 110f else 135f
+                    val faceTopA = (baseAlpha * alphaFactor).toInt().coerceIn(45, 210)
+                    val faceBotA = ((baseAlpha - 12f) * alphaFactor).toInt().coerceIn(40, 200)
+                    val shadow = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = radiusPx + 0.3f * d
+                        setColor(Color.argb(64, 0, 0, 0))
+                    }
+                    val face = GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(
+                            Color.argb(faceTopA, 118, 122, 130),
+                            Color.argb(faceBotA, 102, 106, 114)
+                        )
+                    ).apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = radiusPx
+                        if (hot.keyBorderRim) {
+                            setStroke((0.65f * d).toInt().coerceAtLeast(1), Color.argb(28, 255, 255, 255))
                         }
                     }
                     LayerDrawable(arrayOf(shadow, face)).apply {
@@ -2318,7 +2370,7 @@ class FrostKeyboardService : InputMethodService() {
 
         val pressedColor = when (theme) {
             "Light", "BlurGlassLight" -> Color.parseColor("#CFD4DE")
-            "BlurGlass", "Wallpaper" -> if (hot.darkKeyTint) Color.argb(165, 115, 120, 132) else Color.argb(128, 210, 216, 226)
+            "BlurGlass", "Wallpaper" -> if (hot.darkKeyTint) Color.argb(175, 138, 144, 154) else Color.argb(145, 215, 220, 230)
             "Frost" -> Color.parseColor("#426C99")
             "Oled" -> Color.parseColor("#3A3A42")
             else -> {
@@ -2382,7 +2434,7 @@ class FrostKeyboardService : InputMethodService() {
         val wpPath = FrostPrefs.getWallpaperPath(this)
         val wpDim = FrostPrefs.getWallpaperDim(this)
         val wpBlur = FrostPrefs.getWallpaperBlur(this)
-        val blurSig = "$effTheme|${activeThemeSpec?.hashCode() ?: 0}|$blurRadius|$tintPercent|${tmpBlurLoc[1]}|${rootView.height}|${hot.kbCornerRadiusDp}|${hot.kbBottomCornerRadiusDp}|${hot.ios27GlassSheen}|${hot.wallpaperActive}|$wpPath|$wpDim|$wpBlur"
+        val blurSig = "$effTheme|${activeThemeSpec?.hashCode() ?: 0}|$blurRadius|$tintPercent|${tmpBlurLoc[1]}|${rootView.height}|${hot.kbCornerRadiusDp}|${hot.kbBottomCornerRadiusDp}|${hot.ios27GlassSheen}|${hot.blurEngineMode}|${hot.wallpaperActive}|$wpPath|$wpDim|$wpBlur"
         if (!force && blurSig == lastBlurSignature) return
         lastBlurSignature = blurSig
 
@@ -2433,7 +2485,7 @@ class FrostKeyboardService : InputMethodService() {
 
         when (effTheme) {
             "BlurGlass" -> {
-                val status = SamsungBlurHelper.applyGlassBlur(
+                val res = SamsungBlurHelper.applyIos27Blur(
                     context = this,
                     win = win,
                     targetView = rootView,
@@ -2442,12 +2494,24 @@ class FrostKeyboardService : InputMethodService() {
                     topCornerPx = topCornerPx,
                     bottomCornerPx = bottomCornerPx,
                     isLight = false,
-                    ios27Sheen = hot.ios27GlassSheen
+                    softBorder = hot.ios27GlassSheen,
+                    engineMode = hot.blurEngineMode
                 )
-                FrostPrefs.setLastBlurStatus(this, status)
+                if (res.useInWindowBlur) {
+                    applyInWindowSoftBlurLayer(
+                        isLight = false,
+                        blurRadius = blurRadius,
+                        tintPercent = tintPercent,
+                        topCornerPx = topCornerPx,
+                        bottomCornerPx = bottomCornerPx
+                    )
+                } else {
+                    wallpaperClipContainer.visibility = View.GONE
+                }
+                FrostPrefs.setLastBlurStatus(this, res.statusText)
             }
             "BlurGlassLight" -> {
-                val status = SamsungBlurHelper.applyGlassBlur(
+                val res = SamsungBlurHelper.applyIos27Blur(
                     context = this,
                     win = win,
                     targetView = rootView,
@@ -2456,9 +2520,21 @@ class FrostKeyboardService : InputMethodService() {
                     topCornerPx = topCornerPx,
                     bottomCornerPx = bottomCornerPx,
                     isLight = true,
-                    ios27Sheen = hot.ios27GlassSheen
+                    softBorder = hot.ios27GlassSheen,
+                    engineMode = hot.blurEngineMode
                 )
-                FrostPrefs.setLastBlurStatus(this, status)
+                if (res.useInWindowBlur) {
+                    applyInWindowSoftBlurLayer(
+                        isLight = true,
+                        blurRadius = blurRadius,
+                        tintPercent = tintPercent,
+                        topCornerPx = topCornerPx,
+                        bottomCornerPx = bottomCornerPx
+                    )
+                } else {
+                    wallpaperClipContainer.visibility = View.GONE
+                }
+                FrostPrefs.setLastBlurStatus(this, res.statusText)
             }
             "Light" -> {
                 SamsungBlurHelper.clearAllBlur(win, rootView)
@@ -2508,6 +2584,61 @@ class FrostKeyboardService : InputMethodService() {
         }
     }
 
+    /**
+     * Renders a genuine GPU slight-blurred dark-tinted surface 100% INSIDE the keyboard window.
+     * Requires ZERO transparent window support — works identically on Samsung A/M/F/One UI Core
+     * and every Android device where cross-window blurs are unavailable or disabled.
+     */
+    private fun applyInWindowSoftBlurLayer(
+        isLight: Boolean,
+        blurRadius: Int,
+        tintPercent: Int,
+        topCornerPx: Float,
+        bottomCornerPx: Float
+    ) {
+        val sig = "$isLight|$blurRadius"
+        if (sig != loadedInWindowBlurSig || cachedInWindowBlurBitmap == null) {
+            loadedInWindowBlurSig = sig
+            val rawBmp = SamsungBlurHelper.generateIos27BackdropBitmap(isLight)
+            val finalBmp = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                val factor = (1.5f + (blurRadius / 18f)).coerceIn(1.5f, 6.5f)
+                val sw = (rawBmp.width / factor).toInt().coerceAtLeast(24)
+                val sh = (rawBmp.height / factor).toInt().coerceAtLeast(16)
+                val small = Bitmap.createScaledBitmap(rawBmp, sw, sh, true)
+                val blurred = Bitmap.createScaledBitmap(small, rawBmp.width, rawBmp.height, true)
+                if (small != rawBmp && small != blurred) small.recycle()
+                if (blurred != rawBmp) rawBmp.recycle()
+                blurred
+            } else {
+                rawBmp
+            }
+            cachedInWindowBlurBitmap?.recycle()
+            cachedInWindowBlurBitmap = finalBmp
+        }
+
+        // Always re-bind bitmap in case custom wallpaper was previously active on ivKeyboardWallpaper
+        cachedInWindowBlurBitmap?.let { ivKeyboardWallpaper.setImageBitmap(it) }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val r = ((blurRadius / 80f) * 22f * resources.displayMetrics.density).coerceIn(2f, 44f)
+            ivKeyboardWallpaper.setRenderEffect(RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
+        }
+
+        // Apply rich dark charcoal tint (or clean light frost tint) controlled by Dark Tint Opacity slider
+        val scrimAlpha = if (isLight) {
+            ((tintPercent / 100f) * 195f).toInt().coerceIn(45, 212)
+        } else {
+            ((tintPercent / 100f) * 188f).toInt().coerceIn(42, 218)
+        }
+        wallpaperScrim.setBackgroundColor(
+            if (isLight) Color.argb(scrimAlpha, 238, 241, 247)
+            else Color.argb(scrimAlpha, 18, 19, 21)
+        )
+
+        wallpaperClipContainer.setCornerRadii(topCornerPx, bottomCornerPx)
+        wallpaperClipContainer.visibility = View.VISIBLE
+    }
+
     private fun applyCustomWallpaperLayer(path: String, dimPct: Int, blurVal: Int, topCornerPx: Float, bottomCornerPx: Float) {
         val wpFile = File(path)
         if (!wpFile.exists()) {
@@ -2547,6 +2678,8 @@ class FrostKeyboardService : InputMethodService() {
             } catch (_: Exception) {
             }
         }
+
+        cachedWallpaperBitmap?.let { ivKeyboardWallpaper.setImageBitmap(it) }
 
         // GPU RenderEffect blur on Android 12+ (crisp, real-time, zero RAM overhead)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -2691,8 +2824,9 @@ class FrostKeyboardService : InputMethodService() {
     }
 
     private fun setupSuggestionClicks() {
-        sugSlots.forEach { slot ->
+        sugSlots.forEachIndexed { index, slot ->
             slot.container.setOnClickListener { v ->
+                if (index == 1 && !activeClipText.isNullOrEmpty()) return@setOnClickListener
                 val rawLabel = slot.currentText
                 if (rawLabel.isBlank()) return@setOnClickListener
                 performFeedback(v, KeySoundType.MODIFIER)
@@ -3193,7 +3327,8 @@ class FrostKeyboardService : InputMethodService() {
                     blurRadius = FrostPrefs.getBlurRadius(this),
                     tintPercent = FrostPrefs.getTintPercent(this),
                     cornerPx = cornerPx,
-                    isLight = isLight
+                    isLight = isLight,
+                    engineMode = hot.blurEngineMode
                 )
             }
             "Light" -> {
@@ -3726,8 +3861,10 @@ class FrostKeyboardService : InputMethodService() {
         if (isSensitiveOrNoSuggestField()) {
             hasActiveSuggestions = false
             sugSlots.forEach { it.setTextAnimated("") }
-            if (otpPill.visibility != View.VISIBLE && clipboardPill.visibility != View.VISIBLE) {
+            if (otpPill.visibility != View.VISIBLE && activeClipText.isNullOrEmpty()) {
                 suggestionsRow.visibility = View.INVISIBLE
+            } else if (!activeClipText.isNullOrEmpty() && otpPill.visibility != View.VISIBLE) {
+                suggestionsRow.visibility = View.VISIBLE
             }
             syncSuggestionBarVisibility(animate = animateBar)
             return
@@ -3740,7 +3877,6 @@ class FrostKeyboardService : InputMethodService() {
             return
         }
 
-        // Read cursor text on main thread (safe for WebView/Chrome/WhatsApp/One UI InputConnections)
         val before = try {
             ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
         } catch (_: Exception) {
@@ -3754,11 +3890,25 @@ class FrostKeyboardService : InputMethodService() {
             mainHandler.post {
                 if (predictSeq.get() == seq && ::rootView.isInitialized) {
                     hasActiveSuggestions = res.hasSuggestions
-                    if (otpPill.visibility != View.VISIBLE && clipboardPill.visibility != View.VISIBLE) {
+                    if (otpPill.visibility != View.VISIBLE) {
                         suggestionsRow.visibility = View.VISIBLE
                     }
-                    sugSlots.forEachIndexed { idx, slot ->
-                        slot.setTextAnimated(res.items.getOrElse(idx) { "" })
+                    val hasInlineClip = !activeClipText.isNullOrEmpty() && centerClipContainer.visibility == View.VISIBLE
+                    if (hasInlineClip) {
+                        // Center slot displays the inline clipboard item; left & right slots suggest words normally!
+                        val leftWord = res.items.getOrElse(0) { "" }
+                        val rightWord = if (res.isTypingWord && res.items.getOrElse(1) { "" }.isNotBlank()) {
+                            res.items[1]
+                        } else {
+                            res.items.getOrElse(2) { res.items.getOrElse(1) { "" } }
+                        }
+                        sugSlots[0].setTextAnimated(leftWord)
+                        sugSlots[1].setTextAnimated(res.items.getOrElse(1) { "" })
+                        sugSlots[2].setTextAnimated(rightWord)
+                    } else {
+                        sugSlots.forEachIndexed { idx, slot ->
+                            slot.setTextAnimated(res.items.getOrElse(idx) { "" })
+                        }
                     }
                     syncSuggestionBarVisibility(animate = animateBar)
                 }

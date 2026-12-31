@@ -1,4 +1,4 @@
-name: Build Project X APK
+name: Build Project X Next APK
 
 on:
   push:
@@ -30,7 +30,6 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/fonts
 
-          # 1) Bundle Inter Variable + Static weights (Light 300 .. ExtraBold 800) for continuous letter thickness slider
           TMP_FONT_DIR=$(mktemp -d)
           INTER_URL=$(curl -fsSL https://api.github.com/repos/rsms/inter/releases/latest \
             | grep -o '"browser_download_url": *"[^"]*Inter-[0-9][^"]*\.zip"' \
@@ -54,7 +53,6 @@ jobs:
           fi
           rm -rf "$TMP_FONT_DIR"
 
-          # 2) Bundle Android-compatible iOS Color Emoji Font (CBDT/CBLC)
           curl -fSL --retry 2 --max-time 90 \
             -o app/src/main/assets/fonts/AppleColorEmoji.ttf \
             https://github.com/samuelngs/apple-emoji-linux/releases/latest/download/AppleColorEmoji.ttf \
@@ -66,5 +64,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ProjectX-APK
+          name: ProjectXNext-APK
           path: app/build/outputs/apk/debug/app-debug.apk

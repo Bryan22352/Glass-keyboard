@@ -73,6 +73,7 @@ object FrostPrefs {
     // Appearance, Light Mode, Blur & iOS Emojis
     private const val KEY_THEME_MODE = "theme_mode" // Solid, Light, Auto, BlurGlass, BlurGlassLight, Oled, Frost
     private const val KEY_BLUR_RADIUS = "blur_radius"
+    private const val KEY_BLUR_ENGINE_MODE = "blur_engine_mode" // auto, in_window, system
     private const val KEY_TINT_PERCENT = "tint_percent"
     private const val KEY_LAST_BLUR_STATUS = "last_blur_status"
     private const val KEY_DARK_KEY_TINT = "dark_key_tint_enabled"
@@ -340,11 +341,11 @@ object FrostPrefs {
     fun getAnimationSummaryLabel(context: Context): String {
         if (!isAnimationsMasterEnabled(context)) return "Off"
         return when (getKeyPressAnim(context)) {
-            "liquid_bounce" -> "Liquid Bounce"
-            "glass_glow" -> "Glass Glow"
+            "liquid_bounce" -> "Spring Bounce"
+            "glass_glow" -> "Soft Glow"
             "ripple_lift" -> "Ripple Lift"
             "off" -> "Minimal"
-            else -> "iOS 27 Fluid"
+            else -> "Apple Fluid"
         }
     }
 
@@ -420,7 +421,7 @@ object FrostPrefs {
     }
 
     // --- Appearance & Light Mode ---
-    fun getThemeMode(context: Context): String = prefs(context).getString(KEY_THEME_MODE, "Solid") ?: "Solid"
+    fun getThemeMode(context: Context): String = prefs(context).getString(KEY_THEME_MODE, "BlurGlass") ?: "BlurGlass"
     fun setThemeMode(context: Context, mode: String) = prefs(context).edit().putString(KEY_THEME_MODE, mode).apply()
 
     fun resolveEffectiveTheme(context: Context): String {
@@ -447,8 +448,8 @@ object FrostPrefs {
         val mode = getThemeMode(context)
         return when (mode) {
             "Auto" -> "Auto (System)"
-            "BlurGlass" -> "iOS 27 Glass Dark"
-            "BlurGlassLight" -> "iOS 27 Glass Light"
+            "BlurGlass" -> "iOS 27 Blur"
+            "BlurGlassLight" -> "iOS 27 Light Blur"
             else -> FrostThemeCatalog.resolveKeyboardThemeSpec(context, mode)?.name ?: "Project X Matte"
         }
     }
@@ -457,13 +458,13 @@ object FrostPrefs {
     fun isBlueEnterAlwaysEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_BLUE_ENTER_ALWAYS, false)
     fun setBlueEnterAlwaysEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_BLUE_ENTER_ALWAYS, v).apply()
 
-    fun getAppThemeId(context: Context): String = prefs(context).getString(KEY_APP_THEME_ID, "arctic") ?: "arctic"
+    fun getAppThemeId(context: Context): String = prefs(context).getString(KEY_APP_THEME_ID, "obsidian") ?: "obsidian"
     fun setAppThemeId(context: Context, id: String) = prefs(context).edit().putString(KEY_APP_THEME_ID, id).apply()
 
     fun getAppThemeDisplayLabel(context: Context): String {
         val id = getAppThemeId(context)
         if (id == "match_keyboard") return "Match Keyboard"
-        return FrostThemeCatalog.appThemes.firstOrNull { it.id == id }?.name ?: "Arctic Glass"
+        return FrostThemeCatalog.appThemes.firstOrNull { it.id == id }?.name ?: "Pure Obsidian"
     }
 
     fun getCustomThemes(context: Context): MutableList<KeyboardThemeSpec> {
@@ -487,22 +488,25 @@ object FrostPrefs {
         }
     }
 
-    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 80).coerceIn(12, 160)
-    fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(12, 160)).apply()
+    fun getBlurRadius(context: Context): Int = prefs(context).getInt(KEY_BLUR_RADIUS, 54).coerceIn(8, 120)
+    fun setBlurRadius(context: Context, r: Int) = prefs(context).edit().putInt(KEY_BLUR_RADIUS, r.coerceIn(8, 120)).apply()
 
-    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 34).coerceIn(5, 80)
-    fun setTintPercent(context: Context, p: Int) = prefs(context).edit().putInt(KEY_TINT_PERCENT, p.coerceIn(5, 80)).apply()
+    fun getTintPercent(context: Context): Int = prefs(context).getInt(KEY_TINT_PERCENT, 56).coerceIn(20, 92)
+    fun setTintPercent(context: Context, p: Int) = prefs(context).edit().putInt(KEY_TINT_PERCENT, p.coerceIn(20, 92)).apply()
 
     fun getLastBlurStatus(context: Context): String =
         prefs(context).getString(KEY_LAST_BLUR_STATUS, "Solid Matte Mode") ?: ""
     fun setLastBlurStatus(context: Context, s: String) = prefs(context).edit().putString(KEY_LAST_BLUR_STATUS, s).apply()
 
+    fun getBlurEngineMode(context: Context): String = prefs(context).getString(KEY_BLUR_ENGINE_MODE, "auto") ?: "auto"
+    fun setBlurEngineMode(context: Context, mode: String) = prefs(context).edit().putString(KEY_BLUR_ENGINE_MODE, mode).apply()
+
     // --- Key Tint & Custom Wallpaper ---
-    fun isDarkKeyTintEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DARK_KEY_TINT, false)
+    fun isDarkKeyTintEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_DARK_KEY_TINT, true)
     fun setDarkKeyTintEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_DARK_KEY_TINT, v).apply()
 
-    fun getKeyTintOpacity(context: Context): Int = prefs(context).getInt(KEY_KEY_TINT_OPACITY, 75).coerceIn(25, 100)
-    fun setKeyTintOpacity(context: Context, pct: Int) = prefs(context).edit().putInt(KEY_KEY_TINT_OPACITY, pct.coerceIn(25, 100)).apply()
+    fun getKeyTintOpacity(context: Context): Int = prefs(context).getInt(KEY_KEY_TINT_OPACITY, 78).coerceIn(35, 100)
+    fun setKeyTintOpacity(context: Context, pct: Int) = prefs(context).edit().putInt(KEY_KEY_TINT_OPACITY, pct.coerceIn(35, 100)).apply()
 
     fun isKeyBorderRimEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KEY_BORDER_RIM, true)
     fun setKeyBorderRimEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KEY_BORDER_RIM, v).apply()
@@ -741,8 +745,8 @@ object FrostPrefs {
                 if (entry.has("t")) data.put(k, entry)
             }
         }
-        root.put("app", "ProjectX")
-        root.put("version", 25)
+        root.put("app", "ProjectXNext")
+        root.put("version", 27)
         root.put("data", data)
         return root.toString(2)
     }

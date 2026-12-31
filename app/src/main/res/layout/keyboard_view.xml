@@ -178,7 +178,7 @@
                 android:id="@+id/sugSlot2"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
+                android:layout_weight="1.15"
                 android:background="?android:attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
@@ -213,6 +213,39 @@
                     android:text=""
                     android:textColor="#B4B4BC"
                     android:textSize="15.5sp" />
+
+                <!-- Clean Inline Center Clipboard Suggestion (NO pill — just small clipboard symbol + copied text!) -->
+                <LinearLayout
+                    android:id="@+id/centerClipContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/centerClipIcon"
+                        android:layout_width="14.5dp"
+                        android:layout_height="14.5dp"
+                        android:layout_marginEnd="5dp"
+                        android:contentDescription="Clipboard"
+                        android:src="@drawable/ic_clipboard_inline" />
+
+                    <TextView
+                        android:id="@+id/centerClipText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true"
+                        android:text=""
+                        android:textColor="#D0D2DA"
+                        android:textSize="15sp" />
+                </LinearLayout>
             </FrameLayout>
 
             <View
@@ -263,43 +296,7 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Persistent Swipe-to-Dismiss Clipboard Pill (handles arbitrarily long copied text cleanly) -->
-        <LinearLayout
-            android:id="@+id/clipboardPill"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:layout_gravity="center"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/bg_clipboard_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="13dp"
-            android:paddingEnd="15dp"
-            android:visibility="gone">
-
-            <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:layout_marginEnd="8dp"
-                android:contentDescription="Clipboard"
-                android:src="@drawable/ic_clipboard_blue" />
-
-            <TextView
-                android:id="@+id/clipboardPillText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxWidth="248dp"
-                android:singleLine="true"
-                android:text=""
-                android:textColor="#FFFFFF"
-                android:textSize="14sp" />
-        </LinearLayout>
+        <!-- Clipboard displays inline inside sugSlot2 (center) without any pill -->
 
         <!-- Auto-Detected OTP Pill -->
         <LinearLayout

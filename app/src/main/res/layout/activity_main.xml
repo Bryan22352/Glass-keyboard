@@ -83,7 +83,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:fontFamily="sans-serif-medium"
-                                    android:text="Project X"
+                                    android:text="Project X Next"
                                     android:textColor="#FFFFFF"
                                     android:textSize="25sp" />
 
@@ -213,7 +213,7 @@
                             android:paddingTop="4dp"
                             android:paddingEnd="10dp"
                             android:paddingBottom="4dp"
-                            android:text="Project X Matte"
+                            android:text="iOS 27 Blur"
                             android:textColor="#DCE8F5"
                             android:textSize="11.5sp" />
 
@@ -226,7 +226,7 @@
                             android:paddingTop="4dp"
                             android:paddingEnd="10dp"
                             android:paddingBottom="4dp"
-                            android:text="App: Arctic Glass"
+                            android:text="App: Pure Obsidian"
                             android:textColor="#9BB4CE"
                             android:textSize="11.5sp" />
                     </LinearLayout>
@@ -264,7 +264,7 @@
                         android:focusable="true"
                         android:fontFamily="sans-serif-medium"
                         android:gravity="center"
-                        android:text="1. Enable Project X"
+                        android:text="1. Enable Project X Next"
                         android:textColor="#FFFFFF"
                         android:textSize="15sp" />
 
@@ -277,7 +277,7 @@
                         android:focusable="true"
                         android:fontFamily="sans-serif-medium"
                         android:gravity="center"
-                        android:text="2. Switch to Project X"
+                        android:text="2. Switch to Project X Next"
                         android:textColor="#FFFFFF"
                         android:textSize="15sp" />
                 </LinearLayout>
@@ -324,7 +324,7 @@
                         android:layout_height="76dp"
                         android:background="@drawable/bg_btn_dark"
                         android:gravity="top|start"
-                        android:hint="Tap here to test Project X..."
+                        android:hint="Tap here to test Project X Next..."
                         android:inputType="textMultiLine|textAutoCorrect"
                         android:padding="12dp"
                         android:textColor="#FFFFFF"

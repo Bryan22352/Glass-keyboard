@@ -8,11 +8,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.projectx"
+        applicationId = "com.example.projectxnext"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "25.0"
+        versionCode = 27
+        versionName = "27.0"
     }
 
     buildTypes {

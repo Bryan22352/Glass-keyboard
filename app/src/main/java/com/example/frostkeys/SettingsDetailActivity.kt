@@ -60,7 +60,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     private var hasAnimatedEntrance = false
 
     private var draftThemeId: String? = null
-    private var draftThemeName: String = "My Project X Theme"
+    private var draftThemeName: String = "My Project X Next Next Theme"
     private var draftDeckColor: Int = Color.parseColor("#202020")
     private var draftLetterColor: Int = Color.parseColor("#444444")
     private var draftModColor: Int = Color.parseColor("#444444")
@@ -800,8 +800,8 @@ class SettingsDetailActivity : AppCompatActivity() {
         val presetCard = addGroupCard()
         val specialModes = listOf(
             Triple("Auto", "Auto (Follow System Dark / Light)", listOf(Color.parseColor("#202020"), Color.parseColor("#E3E6EC"), Color.parseColor("#0090FD"))),
-            Triple("BlurGlass", "iOS 27 Liquid Glass Dark (One UI Blur)", listOf(Color.parseColor("#18283A"), Color.parseColor("#546273"), Color.parseColor("#0090FD"))),
-            Triple("BlurGlassLight", "iOS 27 Liquid Glass Light (One UI Blur)", listOf(Color.parseColor("#DCE6F2"), Color.WHITE, Color.parseColor("#0090FD")))
+            Triple("BlurGlass", "iOS 27 Blur (Universal · Every Phone)", listOf(Color.parseColor("#16171A"), Color.parseColor("#383A40"), Color.parseColor("#0090FD"))),
+            Triple("BlurGlassLight", "iOS 27 Light Blur (Universal)", listOf(Color.parseColor("#DFE4EC"), Color.WHITE, Color.parseColor("#0090FD")))
         )
         specialModes.forEachIndexed { idx, (key, title, dots) ->
             if (idx > 0) addDivider(presetCard)
@@ -844,8 +844,8 @@ class SettingsDetailActivity : AppCompatActivity() {
             "Solid" to "Solid Matte Dark (Default)",
             "Light" to "Light Mode (iOS Light · White Keys)",
             "Auto" to "Auto (Follow System Dark / Light)",
-            "BlurGlass" to "iOS 27 Liquid Glass Dark (One UI Blur)",
-            "BlurGlassLight" to "iOS 27 Liquid Glass Light (One UI Blur)",
+            "BlurGlass" to "iOS 27 Blur (Universal · Every Phone)",
+            "BlurGlassLight" to "iOS 27 Light Blur (Universal)",
             "Oled" to "OLED Pure Black",
             "Frost" to "Frost Ice Blue"
         )
@@ -933,7 +933,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             FrostPrefs.setBlueEnterAlwaysEnabled(this, it)
         }
         addDivider(shapeCard)
-        addSwitchRow(shapeCard, "iOS 27 Liquid Glass Specular Sheen", FrostPrefs.isIos27GlassSheenEnabled(this)) {
+        addSwitchRow(shapeCard, "Subtle Deck Edge Border", FrostPrefs.isIos27GlassSheenEnabled(this)) {
             FrostPrefs.setIos27GlassSheenEnabled(this, it)
         }
         addDivider(shapeCard)
@@ -959,15 +959,15 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
         }
         addDivider(shapeCard)
-        addSwitchRow(shapeCard, "Dark Smoked Keys (Off = Frosted Glass Keys)", FrostPrefs.isDarkKeyTintEnabled(this)) {
+        addSwitchRow(shapeCard, "Dark Tinted Keys (Recommended)", FrostPrefs.isDarkKeyTintEnabled(this)) {
             FrostPrefs.setDarkKeyTintEnabled(this, it)
         }
         addDivider(shapeCard)
-        addSliderRow(shapeCard, "Key Glass Opacity", FrostPrefs.getKeyTintOpacity(this), 25, 100, "%") {
+        addSliderRow(shapeCard, "Key Tint Opacity", FrostPrefs.getKeyTintOpacity(this), 35, 100, "%") {
             FrostPrefs.setKeyTintOpacity(this, it)
         }
         addDivider(shapeCard)
-        addSwitchRow(shapeCard, "Subtle Glass Key Border Rim", FrostPrefs.isKeyBorderRimEnabled(this)) {
+        addSwitchRow(shapeCard, "Subtle Key Edge Border", FrostPrefs.isKeyBorderRimEnabled(this)) {
             FrostPrefs.setKeyBorderRimEnabled(this, it)
         }
 
@@ -1013,15 +1013,35 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
         }
 
-        addSectionLabel("BLUR GLASS CONTROLS")
+        addSectionLabel("iOS 27 UNIVERSAL BLUR ENGINE (ALL PHONES)")
         val blurCard = addGroupCard()
-        addInfoRow(blurCard, "Blur Engine Status", FrostPrefs.getLastBlurStatus(this))
+        val hwCapable = SamsungBlurHelper.supportsRealWindowBlur(this)
+        addInfoRow(
+            blurCard,
+            "Transparent Window Blur",
+            if (hwCapable) "Supported on this phone" else "Unsupported — using Samsung-Safe In-Window Blur"
+        )
         addDivider(blurCard)
-        addSliderRow(blurCard, "Blur Smoothness (Default: 80)", FrostPrefs.getBlurRadius(this), 12, 160, "") {
+        addInfoRow(blurCard, "Active Blur Mode", FrostPrefs.getLastBlurStatus(this))
+        addDivider(blurCard)
+        val curEngine = FrostPrefs.getBlurEngineMode(this)
+        val engineModes = listOf(
+            "auto" to "Auto · Universal (Every Phone)",
+            "in_window" to "In-Window iOS 27 Blur (Works Without Transparent Windows)",
+            "system" to "Force System Window Blur (Flagship Only)"
+        )
+        engineModes.forEach { (key, title) ->
+            addChoiceRow(blurCard, title, curEngine == key) {
+                FrostPrefs.setBlurEngineMode(this, key)
+                renderCurrentPage()
+            }
+            addDivider(blurCard)
+        }
+        addSliderRow(blurCard, "Blur Smoothness (Default: 54)", FrostPrefs.getBlurRadius(this), 8, 120, "") {
             FrostPrefs.setBlurRadius(this, it)
         }
         addDivider(blurCard)
-        addSliderRow(blurCard, "Deck Smoke Tint (Default: 34%)", FrostPrefs.getTintPercent(this), 5, 80, "%") {
+        addSliderRow(blurCard, "Smoked Tint Depth (Default: 56%)", FrostPrefs.getTintPercent(this), 20, 92, "%") {
             FrostPrefs.setTintPercent(this, it)
         }
     }
@@ -1063,7 +1083,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             FrostPrefs.setBottomUtilityBarEnabled(this, it)
         }
         addDivider(disableCard)
-        addSwitchRow(disableCard, "Clipboard Pill", FrostPrefs.isClipPillEnabled(this)) {
+        addSwitchRow(disableCard, "Inline Center Clipboard", FrostPrefs.isClipPillEnabled(this)) {
             FrostPrefs.setClipPillEnabled(this, it)
         }
         addDivider(disableCard)
@@ -1071,7 +1091,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             FrostPrefs.setOtpEnabled(this, it)
         }
         addDivider(disableCard)
-        addSwitchRow(disableCard, "Liquid Glass Specular Sheen", FrostPrefs.isIos27GlassSheenEnabled(this)) {
+        addSwitchRow(disableCard, "Subtle Deck Edge Border", FrostPrefs.isIos27GlassSheenEnabled(this)) {
             FrostPrefs.setIos27GlassSheenEnabled(this, it)
         }
         addDivider(disableCard)
@@ -1098,9 +1118,9 @@ class SettingsDetailActivity : AppCompatActivity() {
         if (kpOn) {
             val curKp = FrostPrefs.getKeyPressAnim(this)
             val kpStyles = listOf(
-                "ios_crisp" to "iOS 27 Crisp (Subtle Tactile Scale)",
-                "liquid_bounce" to "Liquid Bounce (Elastic Spring Rebound)",
-                "glass_glow" to "Glass Glow (Luminous Specular Flash)",
+                "ios_crisp" to "Apple Crisp (Subtle Tactile Scale)",
+                "liquid_bounce" to "Spring Bounce (Elastic Rebound)",
+                "glass_glow" to "Soft Glow (Subtle Highlight Flash)",
                 "ripple_lift" to "Ripple Lift (Micro Floating Lift)"
             )
             kpStyles.forEach { (key, title) ->
@@ -1123,7 +1143,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             val curPop = FrostPrefs.getKeyPopupAnim(this)
             val popStyles = listOf(
                 "ios_scale" to "iOS Scale (Smooth Rise & Bloom)",
-                "liquid_spring" to "Liquid Spring (Elastic Pop-Up)",
+                "liquid_spring" to "Soft Spring (Elastic Pop-Up)",
                 "fade_glide" to "Fade Glide (Silky Opacity Float)"
             )
             popStyles.forEach { (key, title) ->
@@ -1146,7 +1166,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             val curSug = FrostPrefs.getSuggestionsAnim(this)
             val sugStyles = listOf(
                 "ios_slide" to "iOS Slide (Vertical Cross-Fade)",
-                "liquid_morph" to "Liquid Morph (Spring Scale & Fade)",
+                "liquid_morph" to "Smooth Morph (Spring Scale & Fade)",
                 "horizontal_glide" to "Horizontal Glide (Side Sweep)",
                 "soft_fade" to "Soft Fade (Clean Cross-Dissolve)"
             )
@@ -1170,7 +1190,7 @@ class SettingsDetailActivity : AppCompatActivity() {
             val curDrw = FrostPrefs.getDrawersAnim(this)
             val drwStyles = listOf(
                 "ios_smooth" to "iOS Smooth (Slide & Fade)",
-                "liquid_spring" to "Liquid Spring (Elastic Sheet Reveal)",
+                "liquid_spring" to "Spring Sheet (Elastic Reveal)",
                 "zoom_fade" to "Zoom Crossfade (Subtle Depth Zoom)"
             )
             drwStyles.forEach { (key, title) ->
@@ -1192,9 +1212,9 @@ class SettingsDetailActivity : AppCompatActivity() {
         if (pillOn) {
             val curPill = FrostPrefs.getPillsAnim(this)
             val pillStyles = listOf(
-                "spring_pop" to "Spring Pop (Liquid Capsule Bloom)",
+                "spring_pop" to "Spring Pop (Capsule Bloom)",
                 "drop_in" to "Drop In (Smooth Glide From Top)",
-                "liquid_fade" to "Liquid Fade (Soft Scale Dissolve)"
+                "liquid_fade" to "Soft Dissolve (Gentle Scale Fade)"
             )
             pillStyles.forEach { (key, title) ->
                 addDivider(pillCard)
@@ -1332,7 +1352,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         val history = FrostPrefs.getClipHistory(this)
         addSectionLabel("RECENT COPIED ITEMS (${history.size})")
         if (history.isEmpty()) {
-            addHintText("Copied text will appear here automatically once you copy something while Project X is active.")
+            addHintText("Copied text will appear here automatically once you copy something while Project X Next is active.")
         } else {
             val hCard = addGroupCard()
             history.forEachIndexed { idx, item ->
@@ -1459,7 +1479,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     private fun buildBackupPage() {
         tvDetailTitle.text = "Backup & Restore"
         addSectionLabel("LOCAL JSON BACKUP")
-        addHintText("Export all your Project X sizes, theme, snippets, clipboard history, and learned dictionary into a single portable .json file.")
+        addHintText("Export all your Project X Next sizes, theme, snippets, clipboard history, and learned dictionary into a single portable .json file.")
 
         addActionButton("Export Settings Backup (.json)", isFrost = true) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
