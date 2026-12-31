@@ -177,9 +177,9 @@ object FrostPrefs {
                 setShowCommaPeriod(context, false)
                 setShowSubHintsEnabled(context, false)
                 setKeyHeightDp(context, 42)
-                setKeyRadiusDp(context, 7)
+                setKeyRadiusDp(context, 10)
                 setKeyGapHDp(context, 2.5f)
-                setRowGapVDp(context, 9)
+                setRowGapVDp(context, 10)
                 setKeyFontSp(context, 21)
             }
             "Cupertino" -> {
@@ -239,19 +239,19 @@ object FrostPrefs {
     fun getKeyHeightDp(context: Context): Int = prefs(context).getInt(KEY_HEIGHT_DP, 42).coerceIn(32, 58)
     fun setKeyHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_HEIGHT_DP, dp.coerceIn(32, 58)).apply()
 
-    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 7).coerceIn(2, 16)
+    fun getKeyRadiusDp(context: Context): Int = prefs(context).getInt(KEY_RADIUS_DP, 10).coerceIn(2, 16)
     fun setKeyRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_RADIUS_DP, dp.coerceIn(2, 16)).apply()
 
     fun getKeyGapHDp(context: Context): Float = prefs(context).getInt(KEY_GAP_H_HALF_DP, 5).coerceIn(2, 12) / 2f
     fun setKeyGapHDp(context: Context, dp: Float) = prefs(context).edit().putInt(KEY_GAP_H_HALF_DP, (dp * 2f).toInt().coerceIn(2, 12)).apply()
 
-    fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 9).coerceIn(4, 14)
+    fun getRowGapVDp(context: Context): Int = prefs(context).getInt(KEY_ROW_GAP_V_DP, 10).coerceIn(4, 14)
     fun setRowGapVDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_ROW_GAP_V_DP, dp.coerceIn(4, 14)).apply()
 
     fun getKeyFontSp(context: Context): Int = prefs(context).getInt(KEY_FONT_SP, 21).coerceIn(15, 27)
     fun setKeyFontSp(context: Context, sp: Int) = prefs(context).edit().putInt(KEY_FONT_SP, sp.coerceIn(15, 27)).apply()
 
-    fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 38).coerceIn(28, 48)
+    fun getSugHeightDp(context: Context): Int = prefs(context).getInt(KEY_SUG_HEIGHT_DP, 40).coerceIn(28, 48)
     fun setSugHeightDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_SUG_HEIGHT_DP, dp.coerceIn(28, 48)).apply()
 
     fun getBottomHeightDp(context: Context): Int = prefs(context).getInt(KEY_BOTTOM_HEIGHT_DP, 40).coerceIn(24, 54)
@@ -260,16 +260,16 @@ object FrostPrefs {
     fun isKbRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_ROUNDED_ENABLED, true)
     fun setKbRoundedEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KB_ROUNDED_ENABLED, v).apply()
 
-    fun getKbCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_CORNER_RADIUS_DP, 26).coerceIn(0, 36)
+    fun getKbCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_CORNER_RADIUS_DP, 28).coerceIn(0, 36)
     fun setKbCornerRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_KB_CORNER_RADIUS_DP, dp.coerceIn(0, 36)).apply()
 
     fun getEffectiveKbCornerRadiusDp(context: Context): Int =
         if (isKbRoundedEnabled(context)) getKbCornerRadiusDp(context) else 0
 
-    fun isKbBottomRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, false)
+    fun isKbBottomRoundedEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, true)
     fun setKbBottomRoundedEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, v).apply()
 
-    fun getKbBottomCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 22).coerceIn(0, 36)
+    fun getKbBottomCornerRadiusDp(context: Context): Int = prefs(context).getInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 28).coerceIn(0, 36)
     fun setKbBottomCornerRadiusDp(context: Context, dp: Int) = prefs(context).edit().putInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, dp.coerceIn(0, 36)).apply()
 
     fun getEffectiveKbBottomCornerRadiusDp(context: Context): Int =
@@ -311,16 +311,16 @@ object FrostPrefs {
     fun resetSizesToDefault(context: Context) {
         prefs(context).edit()
             .putInt(KEY_HEIGHT_DP, 42)
-            .putInt(KEY_RADIUS_DP, 7)
+            .putInt(KEY_RADIUS_DP, 10)
             .putInt(KEY_GAP_H_HALF_DP, 5)
-            .putInt(KEY_ROW_GAP_V_DP, 9)
+            .putInt(KEY_ROW_GAP_V_DP, 10)
             .putInt(KEY_FONT_SP, 21)
-            .putInt(KEY_SUG_HEIGHT_DP, 38)
+            .putInt(KEY_SUG_HEIGHT_DP, 40)
             .putInt(KEY_BOTTOM_HEIGHT_DP, 40)
             .putBoolean(KEY_KB_ROUNDED_ENABLED, true)
-            .putInt(KEY_KB_CORNER_RADIUS_DP, 26)
-            .putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, false)
-            .putInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 22)
+            .putInt(KEY_KB_CORNER_RADIUS_DP, 28)
+            .putBoolean(KEY_KB_BOTTOM_ROUNDED_ENABLED, true)
+            .putInt(KEY_KB_BOTTOM_CORNER_RADIUS_DP, 28)
             .apply()
     }
 
@@ -337,7 +337,7 @@ object FrostPrefs {
     fun isLearnWordsEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_LEARN_WORDS, true)
     fun setLearnWordsEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_LEARN_WORDS, v).apply()
 
-    fun isAutoHideSugBarEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_HIDE_SUG_BAR, true)
+    fun isAutoHideSugBarEnabled(context: Context): Boolean = false
     fun setAutoHideSugBarEnabled(context: Context, v: Boolean) = prefs(context).edit().putBoolean(KEY_AUTO_HIDE_SUG_BAR, v).apply()
 
     fun isLongPressNumbersEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_LONG_PRESS_NUMS, true)
@@ -649,7 +649,7 @@ object FrostPrefs {
             }
         }
         root.put("app", "FrostKeys")
-        root.put("version", 20)
+        root.put("version", 21)
         root.put("data", data)
         return root.toString(2)
     }

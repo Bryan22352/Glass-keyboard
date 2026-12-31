@@ -407,10 +407,6 @@ class SettingsDetailActivity : AppCompatActivity() {
 
         addSectionLabel("SMART TYPING")
         val typeCard = addGroupCard()
-        addSwitchRow(typeCard, "Auto-Hide Suggestion Bar When Empty", FrostPrefs.isAutoHideSugBarEnabled(this)) {
-            FrostPrefs.setAutoHideSugBarEnabled(this, it)
-        }
-        addDivider(typeCard)
         addSwitchRow(typeCard, "Smart Punctuation Spacing (word. instead of word .)", FrostPrefs.isSmartPunctSpaceEnabled(this)) {
             FrostPrefs.setSmartPunctSpaceEnabled(this, it)
         }

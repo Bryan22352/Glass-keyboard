@@ -4,22 +4,22 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#18FFFFFF"
-                android:startColor="#36FFFFFF" />
-            <corners android:radius="22dp" />
+                android:endColor="#14FFFFFF"
+                android:startColor="#2CFFFFFF" />
+            <corners android:radius="20dp" />
         </shape>
     </item>
     <item
-        android:bottom="0.85dp"
-        android:left="0.85dp"
-        android:right="0.85dp"
-        android:top="0.85dp">
+        android:bottom="0.8dp"
+        android:left="0.8dp"
+        android:right="0.8dp"
+        android:top="0.8dp">
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#E010141D"
-                android:startColor="#DC151C28" />
-            <corners android:radius="21.15dp" />
+                android:endColor="#EB12161F"
+                android:startColor="#E8161B26" />
+            <corners android:radius="19.2dp" />
         </shape>
     </item>
 </layer-list>

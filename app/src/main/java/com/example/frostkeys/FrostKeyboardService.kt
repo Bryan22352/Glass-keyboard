@@ -94,7 +94,7 @@ class FrostKeyboardService : InputMethodService() {
         val emojiKeyOnRow4: Boolean = true,
         val autoCap: Boolean = true,
         val snippetsAutoExpand: Boolean = true,
-        val autoHideSugBar: Boolean = true,
+        val autoHideSugBar: Boolean = false,
         val longPressNumbers: Boolean = true,
         val smartPunctSpace: Boolean = true,
         val boldText: Boolean = false,
@@ -104,9 +104,9 @@ class FrostKeyboardService : InputMethodService() {
         val showSubHints: Boolean = false,
         val effectiveTheme: String = "Solid",
         val keyFontSp: Float = 21f,
-        val sugHeightDp: Int = 38,
-        val kbCornerRadiusDp: Int = 26,
-        val kbBottomCornerRadiusDp: Int = 0,
+        val sugHeightDp: Int = 40,
+        val kbCornerRadiusDp: Int = 28,
+        val kbBottomCornerRadiusDp: Int = 28,
         val ios27GlassSheen: Boolean = true,
         val darkKeyTint: Boolean = false,
         val keyTintOpacity: Int = 75,
@@ -807,11 +807,8 @@ class FrostKeyboardService : InputMethodService() {
 
     // --- Smooth Auto-Collapsing Suggestion Bar ("going down when theres no words suggested") ---
     private fun shouldSuggestionBarBeVisible(): Boolean {
-        if (isEmojiOpen) return false
-        if (otpPill.visibility == View.VISIBLE || clipboardPill.visibility == View.VISIBLE) return true
-        if (isSensitiveOrNoSuggestField()) return false
-        if (!hot.autoHideSugBar) return FrostPrefs.isPredictionsEnabled(this)
-        return hasActiveSuggestions
+        // Suggestion bar stays consistently visible whenever the main keyboard is open (never hides on empty words!)
+        return !isEmojiOpen
     }
 
     private fun syncSuggestionBarVisibility(animate: Boolean) {
@@ -1658,8 +1655,8 @@ class FrostKeyboardService : InputMethodService() {
         val d = resources.displayMetrics.density
         val botCorner = hot.kbBottomCornerRadiusDp
         val hasBottomRound = botCorner > 0
-        val sideFloatMargin = if (hasBottomRound) (6 * d).toInt() else 0
-        val bottomFloatMargin = if (hasBottomRound) (6 * d).toInt() + lastNavBottomInset else 0
+        val sideFloatMargin = if (hasBottomRound) (3.5f * d).toInt() else 0
+        val bottomFloatMargin = if (hasBottomRound) (4 * d).toInt() + lastNavBottomInset else 0
 
         (keyboardDeckFrame.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             if (lp.leftMargin != sideFloatMargin || lp.rightMargin != sideFloatMargin || lp.bottomMargin != bottomFloatMargin) {
@@ -1902,7 +1899,7 @@ class FrostKeyboardService : InputMethodService() {
         (btnSymbols.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.weight = when {
                 hasRow4Emoji && showBothFlanking -> 1.18f
-                hasRow4Emoji -> 1.24f
+                hasRow4Emoji -> 1.18f
                 isProSinglePeriod -> 1.65f
                 showBothFlanking -> 2.1f
                 else -> 2.45f
@@ -1910,7 +1907,7 @@ class FrostKeyboardService : InputMethodService() {
             btnSymbols.layoutParams = lp
         }
         (btnEmojiKey.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = if (showBothFlanking) 1.10f else 1.24f
+            lp.weight = if (showBothFlanking) 1.08f else 1.18f
             btnEmojiKey.layoutParams = lp
         }
         (btnComma.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
@@ -1929,7 +1926,7 @@ class FrostKeyboardService : InputMethodService() {
         (btnSpace.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.weight = when {
                 hasRow4Emoji && isProSinglePeriod -> 4.22f
-                hasRow4Emoji && !showBothFlanking -> 5.00f
+                hasRow4Emoji && !showBothFlanking -> 5.14f
                 hasRow4Emoji && isUrlRight -> 3.22f
                 hasRow4Emoji -> 3.58f
                 isProSinglePeriod -> 5.25f
@@ -1943,7 +1940,7 @@ class FrostKeyboardService : InputMethodService() {
             lp.weight = when {
                 hasRow4Emoji && showBothFlanking -> 2.10f
                 hasRow4Emoji && isProSinglePeriod -> 2.40f
-                hasRow4Emoji -> 2.52f
+                hasRow4Emoji -> 2.50f
                 isProSinglePeriod -> 1.52f
                 showBothFlanking -> 2.1f
                 else -> 2.45f
@@ -2188,20 +2185,20 @@ class FrostKeyboardService : InputMethodService() {
                 }
             }
             else -> {
-                // Exact Pic 2 Deep Matte Obsidian-Charcoal keycaps (#3B3B3D -> #38383A over #1C1C1E deck)
+                // Exact 1000016336.jpg Soft-Rounded Matte Charcoal keycaps (#454547 -> #424244 over #212123 deck)
                 val shadow = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = radiusPx + 0.3f * d
-                    setColor(Color.parseColor("#111113"))
+                    setColor(Color.parseColor("#141416"))
                 }
-                val rimTop = if (isAction) Color.parseColor("#444447") else Color.parseColor("#464649")
-                val rimBot = if (isAction) Color.parseColor("#353538") else Color.parseColor("#373739")
+                val rimTop = if (isAction) Color.parseColor("#4E4E52") else Color.parseColor("#4F4F53")
+                val rimBot = if (isAction) Color.parseColor("#3E3E41") else Color.parseColor("#3F3F42")
                 val rim = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(rimTop, rimBot)).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = radiusPx
                 }
-                val faceTop = if (isAction) Color.parseColor("#3B3B3D") else Color.parseColor("#3D3D3F")
-                val faceBot = if (isAction) Color.parseColor("#38383A") else Color.parseColor("#39393B")
+                val faceTop = if (isAction) Color.parseColor("#464648") else Color.parseColor("#454547")
+                val faceBot = if (isAction) Color.parseColor("#434345") else Color.parseColor("#424244")
                 val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(faceTop, faceBot)).apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = (radiusPx - 0.2f * d).coerceAtLeast(1f)
@@ -2392,9 +2389,9 @@ class FrostKeyboardService : InputMethodService() {
                 rootView.background = buildSolidDeckDrawable(
                     topCornerPx = topCornerPx,
                     bottomCornerPx = bottomCornerPx,
-                    topColor = Color.parseColor("#1C1C1E"),
-                    bottomColor = Color.parseColor("#1E1E20"),
-                    rimColor = Color.parseColor("#484B52")
+                    topColor = Color.parseColor("#202022"),
+                    bottomColor = Color.parseColor("#222224"),
+                    rimColor = Color.parseColor("#44444A")
                 )
                 FrostPrefs.setLastBlurStatus(this, "Solid Matte Mode")
             }
@@ -3623,7 +3620,7 @@ class FrostKeyboardService : InputMethodService() {
                 if (predictSeq.get() == seq && ::rootView.isInitialized) {
                     hasActiveSuggestions = res.hasSuggestions
                     if (otpPill.visibility != View.VISIBLE && clipboardPill.visibility != View.VISIBLE) {
-                        suggestionsRow.visibility = if (res.hasSuggestions) View.VISIBLE else View.INVISIBLE
+                        suggestionsRow.visibility = View.VISIBLE
                     }
                     sugSlots.forEachIndexed { idx, slot ->
                         slot.setTextAnimated(res.items.getOrElse(idx) { "" })

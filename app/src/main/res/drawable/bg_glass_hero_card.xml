@@ -1,18 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Specular Liquid Glass rim -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#2AFFFFFF"
+                android:centerColor="#28FFFFFF"
                 android:centerY="0.25"
                 android:endColor="#18FFFFFF"
-                android:startColor="#56B5E3FF" />
+                android:startColor="#589AD4FF" />
             <corners android:radius="26dp" />
         </shape>
     </item>
-    <!-- Frosted midnight glass fill -->
     <item
         android:bottom="1dp"
         android:left="1dp"
@@ -21,9 +19,9 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="135"
-                android:centerColor="#E0111927"
-                android:endColor="#E60D121D"
-                android:startColor="#D819283D" />
+                android:centerColor="#E8111722"
+                android:endColor="#EE0D1119"
+                android:startColor="#E4182336" />
             <corners android:radius="25dp" />
         </shape>
     </item>

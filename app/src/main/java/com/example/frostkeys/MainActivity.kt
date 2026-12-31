@@ -124,30 +124,30 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyTintedGlassBadges() {
         val d = resources.displayMetrics.density
+        // Authentic Apple iOS Settings vibrant gradient squircle icon tiles!
         val specs = listOf(
-            R.id.badgeLanguages to "#0A84FF",
-            R.id.badgeLayoutInput to "#5E5CE6",
-            R.id.badgeLayoutEditor to "#32ADE6",
-            R.id.badgeTypingWriting to "#BF5AF2",
-            R.id.badgeAppearance to "#FF375F",
-            R.id.badgeAnimations to "#30D5C8",
-            R.id.badgeSoundVibration to "#FF9F0A",
-            R.id.badgeVoiceInput to "#FF453A",
-            R.id.badgeClipboard to "#0A84FF",
-            R.id.badgeSnippets to "#FFD60A",
-            R.id.badgePrivacy to "#30D158",
-            R.id.badgeBackup to "#64D2FF"
+            Triple(R.id.badgeLanguages, "#2CA4FF", "#0A74FF"),
+            Triple(R.id.badgeLayoutInput, "#7B79FF", "#5250D8"),
+            Triple(R.id.badgeLayoutEditor, "#48C4FF", "#1C96D6"),
+            Triple(R.id.badgeTypingWriting, "#D279FF", "#A644DC"),
+            Triple(R.id.badgeAppearance, "#FF597A", "#E6234B"),
+            Triple(R.id.badgeAnimations, "#45E3D6", "#1BB3A6"),
+            Triple(R.id.badgeSoundVibration, "#FFB338", "#F08A00"),
+            Triple(R.id.badgeVoiceInput, "#FF645A", "#E03126"),
+            Triple(R.id.badgeClipboard, "#38A8FF", "#0070EB"),
+            Triple(R.id.badgeSnippets, "#F7C948", "#D99B00"),
+            Triple(R.id.badgePrivacy, "#4CE06F", "#24B347"),
+            Triple(R.id.badgeBackup, "#74DCFF", "#34A9DC")
         )
-        specs.forEach { (id, hex) ->
+        specs.forEach { (id, topHex, botHex) ->
             val v = findViewById<FrameLayout>(id) ?: return@forEach
-            val base = Color.parseColor(hex)
-            val fill = Color.argb(46, Color.red(base), Color.green(base), Color.blue(base))
-            val stroke = Color.argb(95, Color.red(base), Color.green(base), Color.blue(base))
-            v.background = GradientDrawable().apply {
+            v.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor(topHex), Color.parseColor(botHex))
+            ).apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 11f * d
-                setColor(fill)
-                setStroke((0.8f * d).toInt().coerceAtLeast(1), stroke)
+                cornerRadius = 10.5f * d
+                setStroke((0.65f * d).toInt().coerceAtLeast(1), Color.argb(68, 255, 255, 255))
             }
         }
     }
@@ -166,7 +166,7 @@ class MainActivity : AppCompatActivity() {
             "BlurGlass" -> listOf(Color.argb(120, 20, 34, 54), Color.argb(90, 180, 224, 255), Color.argb(95, 165, 185, 210), Color.WHITE)
             "Oled" -> listOf(Color.BLACK, Color.parseColor("#2A2C34"), Color.parseColor("#202126"), Color.WHITE)
             "Frost" -> listOf(Color.parseColor("#142336"), Color.parseColor("#4778AA"), Color.parseColor("#243E5C"), Color.WHITE)
-            else -> listOf(Color.parseColor("#1C1C1E"), Color.parseColor("#444750"), Color.parseColor("#3B3B3D"), Color.WHITE)
+            else -> listOf(Color.parseColor("#212123"), Color.parseColor("#48484E"), Color.parseColor("#444446"), Color.WHITE)
         }
 
         miniKeyboardPreview.background = GradientDrawable().apply {
@@ -199,6 +199,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val sugTint = if (isLight) Color.parseColor("#464A54") else Color.parseColor("#B0B4BE")
+        findViewById<TextView>(R.id.previewSug1)?.setTextColor(sugTint)
+        findViewById<TextView>(R.id.previewSug2)?.setTextColor(sugTint)
+        findViewById<TextView>(R.id.previewSug3)?.setTextColor(sugTint)
         fillMiniRow(previewRow1, listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").map { it to 1f })
         fillMiniRow(previewRow2, listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").map { it to 1f })
         fillMiniRow(

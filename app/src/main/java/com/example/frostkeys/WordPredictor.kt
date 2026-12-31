@@ -143,7 +143,7 @@ class WordPredictor(private val context: Context) {
     )
 
     @Volatile private var cachedPredictionsEnabled: Boolean = true
-    @Volatile private var cachedAutoHideEmpty: Boolean = true
+    @Volatile private var cachedAutoHideEmpty: Boolean = false
     @Volatile private var cachedSnippets: Map<String, String> = emptyMap()
     @Volatile private var cachedLearnedWords: List<Pair<String, String>> = emptyList()
 
@@ -153,7 +153,7 @@ class WordPredictor(private val context: Context) {
 
     fun refreshCache() {
         cachedPredictionsEnabled = FrostPrefs.isPredictionsEnabled(context)
-        cachedAutoHideEmpty = FrostPrefs.isAutoHideSugBarEnabled(context)
+        cachedAutoHideEmpty = false
         cachedSnippets = FrostPrefs.getSnippets(context)
         cachedLearnedWords = FrostPrefs.getLearnedWords(context)
             .map { it to it.lowercase() }
