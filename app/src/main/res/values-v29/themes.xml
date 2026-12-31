@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FrostKeys" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#050A14</item>
+        <item name="android:navigationBarColor">#050810</item>
+        <item name="android:windowBackground">#050A14</item>
+        <item name="colorAccent">#38B6FF</item>
+        <item name="colorControlActivated">#0A84FF</item>
+        <item name="colorControlHighlight">#1EFFFFFF</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+
+    <style name="Theme.FrostKeys.Ime" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+</resources>

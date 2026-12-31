@@ -1,0 +1,827 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/imeCanvas"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/transparent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- 26dp transparent pass-through headroom so Row 1 in-window key popups never clip -->
+    <LinearLayout
+        android:id="@+id/imeOuterRoot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingTop="26dp">
+
+    <!-- Floating iOS Accessory Toolbar Pill (✓ Done on left | ⌄ Next & ⌃ Previous on right) -->
+    <RelativeLayout
+        android:id="@+id/floatingAccessoryBar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="7dp"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp">
+
+        <ImageButton
+            android:id="@+id/btnToolbarDone"
+            android:layout_width="42dp"
+            android:layout_height="match_parent"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Done"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_toolbar_check" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnToolbarNext"
+                android:layout_width="44dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="2dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Next field"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_toolbar_chevron_down" />
+
+            <ImageButton
+                android:id="@+id/btnToolbarPrev"
+                android:layout_width="44dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Previous field"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_toolbar_chevron_up" />
+        </LinearLayout>
+    </RelativeLayout>
+
+    <!-- Keyboard Deck Frame: supports Custom Wallpaper behind keyboardRoot -->
+    <FrameLayout
+        android:id="@+id/keyboardDeckFrame"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <com.example.frostkeys.RoundedClipFrameLayout
+            android:id="@+id/wallpaperClipContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/ivKeyboardWallpaper"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Keyboard Wallpaper"
+                android:scaleType="centerCrop" />
+
+            <View
+                android:id="@+id/wallpaperScrim"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#66000000" />
+        </com.example.frostkeys.RoundedClipFrameLayout>
+
+        <LinearLayout
+            android:id="@+id/keyboardRoot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_keyboard_solid"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="5dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="5dp"
+            android:paddingBottom="4dp">
+
+    <!-- Top Strip: Animated Suggestions OR Clipboard Pill OR OTP Pill -->
+    <FrameLayout
+        android:id="@+id/suggestionBar"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:layout_marginBottom="4dp"
+        android:clipChildren="false">
+
+        <!-- 3-Slot Animated Autocomplete + Snippets Row -->
+        <LinearLayout
+            android:id="@+id/suggestionsRow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/sugSlot1"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/sug1A"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="I"
+                    android:textColor="#B4B4BC"
+                    android:textSize="15.5sp" />
+
+                <TextView
+                    android:id="@+id/sug1B"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text=""
+                    android:textColor="#B4B4BC"
+                    android:textSize="15.5sp" />
+            </FrameLayout>
+
+            <View
+                android:id="@+id/sugDiv1"
+                android:layout_width="0.8dp"
+                android:layout_height="18dp"
+                android:background="#33FFFFFF" />
+
+            <FrameLayout
+                android:id="@+id/sugSlot2"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/sug2A"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="The"
+                    android:textColor="#B4B4BC"
+                    android:textSize="15.5sp" />
+
+                <TextView
+                    android:id="@+id/sug2B"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text=""
+                    android:textColor="#B4B4BC"
+                    android:textSize="15.5sp" />
+            </FrameLayout>
+
+            <View
+                android:id="@+id/sugDiv2"
+                android:layout_width="0.8dp"
+                android:layout_height="18dp"
+                android:background="#33FFFFFF" />
+
+            <FrameLayout
+                android:id="@+id/sugSlot3"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/sug3A"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="I'm"
+                    android:textColor="#B4B4BC"
+                    android:textSize="15.5sp" />
+
+                <TextView
+                    android:id="@+id/sug3B"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text=""
+                    android:textColor="#B4B4BC"
+                    android:textSize="15.5sp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Persistent Swipe-to-Dismiss Clipboard Pill (handles arbitrarily long copied text cleanly) -->
+        <LinearLayout
+            android:id="@+id/clipboardPill"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:background="@drawable/bg_clipboard_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="13dp"
+            android:paddingEnd="15dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="Clipboard"
+                android:src="@drawable/ic_clipboard_blue" />
+
+            <TextView
+                android:id="@+id/clipboardPillText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxWidth="248dp"
+                android:singleLine="true"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Auto-Detected OTP Pill -->
+        <LinearLayout
+            android:id="@+id/otpPill"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_otp_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:maxWidth="280dp"
+            android:orientation="horizontal"
+            android:paddingStart="13dp"
+            android:paddingEnd="16dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="7dp"
+                android:contentDescription="OTP Code"
+                android:src="@drawable/ic_otp_key" />
+
+            <TextView
+                android:id="@+id/otpPillLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:text="OTP · "
+                android:textColor="#88F5C8"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/otpPillCode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.06"
+                android:text=""
+                android:textColor="#FFFFFF"
+                android:textSize="15sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Main QWERTY / Symbols Container -->
+    <LinearLayout
+        android:id="@+id/mainKeysContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/numberRow"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_marginBottom="7dp"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/row1"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginBottom="9dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/row2"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginBottom="9dp"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp" />
+
+        <LinearLayout
+            android:id="@+id/row3Container"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginBottom="9dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="2.5dp"
+            android:paddingEnd="2.5dp">
+
+            <FrameLayout
+                android:id="@+id/btnShiftContainer"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="9dp"
+                android:layout_weight="1.32"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/imgShift"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Shift"
+                    android:src="@drawable/ic_shift" />
+
+                <TextView
+                    android:id="@+id/txtShiftSymbol"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="#+="
+                    android:textColor="#FFFFFF"
+                    android:textSize="13.5sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/row3"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="7.36"
+                android:orientation="horizontal" />
+
+            <ImageButton
+                android:id="@+id/btnBackspace"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="9dp"
+                android:layout_weight="1.32"
+                android:contentDescription="Backspace"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_backspace" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row4Container"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginBottom="7dp"
+            android:orientation="horizontal"
+            android:paddingStart="2.5dp"
+            android:paddingEnd="2.5dp">
+
+            <TextView
+                android:id="@+id/btnSymbols"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="5.5dp"
+                android:layout_weight="1.24"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="123"
+                android:textColor="#FFFFFF"
+                android:textSize="15.5sp" />
+
+            <!-- Dedicated Row 4 Emoji Keycap (matches Pic 2 right next to 123!) -->
+            <ImageButton
+                android:id="@+id/btnEmojiKey"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="5.5dp"
+                android:layout_weight="1.24"
+                android:contentDescription="Emoji"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_emoji" />
+
+            <TextView
+                android:id="@+id/btnComma"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1.05"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text=","
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/btnSpace"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="4.95"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/txtSpaceLang"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:fontFamily="sans-serif"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="3dp"
+                    android:text="EN"
+                    android:textColor="#9A9AA0"
+                    android:textSize="9.5sp" />
+            </FrameLayout>
+
+            <com.example.frostkeys.FrostKeyView
+                android:id="@+id/btnPeriod"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="0.96"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="."
+                android:textColor="#FFFFFF"
+                android:textSize="21sp"
+                android:visibility="gone" />
+
+            <!-- Dynamic Field-Adaptive Return / Search / Go / Send / Done / Next Key -->
+            <FrameLayout
+                android:id="@+id/btnReturnContainer"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="2.45"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/imgReturn"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Action"
+                    android:src="@drawable/ic_return" />
+
+                <TextView
+                    android:id="@+id/txtReturnLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Done"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <RelativeLayout
+            android:id="@+id/bottomUtilityBar"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp">
+
+            <ImageButton
+                android:id="@+id/btnEmoji"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:background="@android:color/transparent"
+                android:contentDescription="Language / Emoji"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_globe_utility" />
+
+            <ImageButton
+                android:id="@+id/btnMic"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:background="@android:color/transparent"
+                android:contentDescription="Voice Input"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_mic" />
+        </RelativeLayout>
+    </LinearLayout>
+
+    <!-- Adaptive Numeric / Phone / PIN Keypad (Auto-shown on Number, Phone, Date, OTP fields!) -->
+    <LinearLayout
+        android:id="@+id/numberPadContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="3dp"
+        android:paddingEnd="3dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/numPadRow1"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/numPadRow2"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/numPadRow3"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:id="@+id/numPadRow4"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="6dp"
+            android:orientation="horizontal" />
+
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="18dp">
+
+            <TextView
+                android:id="@+id/btnNumBackAbc"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="ABC"
+                android:textColor="#FFFFFF"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:id="@+id/tvNumPadModeHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_centerInParent="true"
+                android:fontFamily="sans-serif"
+                android:text="Number Pad"
+                android:textColor="#8A8D96"
+                android:textSize="12sp" />
+        </RelativeLayout>
+    </LinearLayout>
+
+    <!-- iOS-Style Scrollable Emoji Drawer -->
+    <LinearLayout
+        android:id="@+id/emojiDrawerContainer"
+        android:layout_width="match_parent"
+        android:layout_height="284dp"
+        android:orientation="vertical"
+        android:paddingStart="4dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/emojiSearchBar"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_marginBottom="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="10dp">
+
+            <ImageView
+                android:id="@+id/icEmojiSearch"
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="Search"
+                android:src="@drawable/ic_search_emoji" />
+
+            <TextView
+                android:id="@+id/tvEmojiSearchHint"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif"
+                android:text="Search Emoji"
+                android:textColor="#8E929B"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:id="@+id/btnClearEmojiSearch"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:paddingStart="8dp"
+                android:paddingEnd="4dp"
+                android:text="✕"
+                android:textColor="#8E929B"
+                android:textSize="14sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:id="@+id/emojiQuickSearchRow"
+            android:layout_width="match_parent"
+            android:layout_height="30dp"
+            android:layout_marginBottom="4dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/emojiSearchChips"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/tvEmojiCategoryTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginBottom="4dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="Emojis you have recently used"
+            android:textColor="#8E929B"
+            android:textSize="12sp" />
+
+        <GridView
+            android:id="@+id/emojiGrid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:gravity="center"
+            android:horizontalSpacing="2dp"
+            android:numColumns="8"
+            android:padding="2dp"
+            android:scrollbars="none"
+            android:verticalSpacing="6dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/emojiCategoryTabs"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+
+            <ImageButton
+                android:id="@+id/btnEmojiBackspace"
+                android:layout_width="40dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="4dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="Backspace"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_backspace" />
+        </LinearLayout>
+
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="18dp">
+
+            <TextView
+                android:id="@+id/btnEmojiBackAbc"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="ABC"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp" />
+
+            <ImageButton
+                android:id="@+id/btnEmojiMic"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:background="@android:color/transparent"
+                android:contentDescription="Voice Input"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_mic" />
+        </RelativeLayout>
+    </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+    </LinearLayout>
+
+    <!-- Zero-Lag In-Window Key Preview Bubble (replaces PopupWindow — impossible to linger!) -->
+    <TextView
+        android:id="@+id/keyPopupOverlay"
+        android:layout_width="48dp"
+        android:layout_height="54dp"
+        android:clickable="false"
+        android:elevation="14dp"
+        android:focusable="false"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textColor="#FFFFFF"
+        android:textSize="27sp"
+        android:visibility="gone" />
+</FrameLayout>
